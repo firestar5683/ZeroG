@@ -20,6 +20,13 @@ def tools(checkout):
   return zg, src
 
 
+def studio_features(item):
+  service = item.get("port", {}).get("extension", {}).get("service", {})
+  return (item.get("optionalDepends") or any(v.startswith(("^", "~")) for v in item.get("depends", {}).values())
+          or any(row.get("type") in ("text", "secret") for row in item.get("settings", []))
+          or bool({"can", "publish", "subscribe"} & service.keys()))
+
+
 def release_api(checkout, modules):
   path = checkout / "openpilot/starpilot/zerog_api.json"
   if not checkout.is_dir():
@@ -34,7 +41,7 @@ def release_api(checkout, modules):
     port = item.get("port", {})
     hooks = "Hooks2" if port.get("hooks") == 2 else "Hooks"
     radar = "Radar2" if port.get("radar") == 2 else "Radar"
-    needs = {"Extensions": port.get("extension"), hooks: port.get("hooks"),
+    needs = {"Studio": studio_features(item), "Extensions": port.get("extension"), hooks: port.get("hooks"),
              "System": port.get("system"), radar: port.get("radar"), "ExternalPort": port,
              "Relationships": item.get("depends") or item.get("conflicts"), "StarBoard": item.get("starboard"),
              "RequiredProvider": item.get("requiredProvider")}
@@ -221,9 +228,37 @@ root = Path(__file__).resolve().parent
 if (root / "modules").is_symlink():
   raise ValueError("The modules directory cannot be a symlink")
 index = {"format": 1, "name": "Firestar’s Workshop", "modules": []}
+formats = {}
+
+
+def editions():
+  """Keep the original directory for older clients, with newer APIs in separate groups."""
+  # A module and its required dependencies must be visible to the same readers.
+  for _ in index["modules"]:
+    previous = formats.copy()
+    for item in index["modules"]:
+      key = item["id"]
+      formats[key] = max([formats[key], *(formats.get(dep, 1) for dep in item.get("depends", {}))])
+    if previous == formats:
+      break
+  groups = {}
+  for item in index["modules"]:
+    level = formats[item["id"]]
+    groups.setdefault(level, []).append(item)
+  if len(groups) < 2:
+    return index
+  levels = sorted(groups)
+  # Keep all pre-Radar 2 modules together for deployed extension clients.
+  base = max((v for v in levels if v <= 10), default=levels[0])
+  if base == levels[-1]:
+    return index
+  legacy = [item for item in index["modules"] if formats[item["id"]] <= base]
+  return dict(index, format=base, modules=legacy,
+              editions=[{"format": v, "modules": groups[v]} for v in levels if v > base])
 
 
 def add_module(manifest):
+  index["format"] = 1
   files = manifest.parent / "files"
   if files.is_symlink() or manifest.is_symlink() or manifest.parent.is_symlink():
     raise ValueError(f"Symlinks are unsupported in {manifest}")
@@ -333,7 +368,7 @@ def add_module(manifest):
     depends, conflicts = item.get("depends", {}), item.get("conflicts", [])
     if (type(depends) is not dict or type(conflicts) is not list or len(depends) + len(conflicts) > 24 or
         any(type(k) is not str or not re.fullmatch("[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}", k) or k == item["id"] for k in [*depends, *conflicts]) or
-        any(type(v) is not str or len(v) > 48 or not re.fullmatch("[0-9]+[.][0-9]+[.][0-9]+(?:-[A-Za-z0-9.-]+)?", v) for v in depends.values()) or
+        any(type(v) is not str or len(v) > 48 or not re.fullmatch(r"(?:[0-9]+[.][0-9]+[.][0-9]+(?:-[A-Za-z0-9.-]+)?|[\^~][0-9]+[.][0-9]+[.][0-9]+)", v) for v in depends.values()) or
         len(set(conflicts)) != len(conflicts) or depends.keys() & set(conflicts)):
       raise ValueError(f"Invalid package dependencies or conflicts in {manifest}")
   item["files"] = []
@@ -357,6 +392,7 @@ def add_module(manifest):
     raise ValueError(f"Keep radar helpers under files/radar/ in {manifest}")
   if "starboard" in item and {f["path"] for f in item["files"] if not f["path"].startswith("pictures/")} != {"theme.json"}:
     raise ValueError(f"Keep only theme.json and optional pictures with a StarBoard theme in {manifest}")
+  formats[item["id"]] = 12 if studio_features(item) else index["format"]
   index["modules"].append(item)
   return item.get("depends", {})
 
@@ -378,6 +414,7 @@ def collect(manifests, ids):
     if ids:
       pending.extend(dependencies)
   index["modules"].sort(key=lambda item: item["id"])
+  index["format"] = max(formats.values(), default=1)
 
 with tempfile.TemporaryDirectory(dir=None if args.emit or args.check else root) as tmp:
   temp = Path(tmp)
@@ -388,7 +425,7 @@ with tempfile.TemporaryDirectory(dir=None if args.emit or args.check else root) 
       draft = system_module(args, temp)
       manifests.append(draft / "module.json")
     collect(manifests, [args.system] if args.draft else args.only)
-    raw = (json.dumps(index, indent=2, ensure_ascii=False) + "\n").encode()
+    raw = (json.dumps(editions(), indent=2, ensure_ascii=False) + "\n").encode()
     if not 1 <= len(index["modules"]) <= 64 or len(raw) > 256 * 1024:
       parser.error("Keep the catalog between 1 and 64 modules and at most 256 KiB")
     if args.starpilot:

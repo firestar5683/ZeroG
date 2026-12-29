@@ -17,7 +17,7 @@ class DeveloperTools(unittest.TestCase):
     tmp = tempfile.TemporaryDirectory()
     self.addCleanup(tmp.cleanup)
     self.repo = Path(tmp.name)
-    for file in ("zerog.py", "catalog.py"):
+    for file in ("zerog.py", "catalog.py", "studio.py", "studio.html"):
       shutil.copy(root / file, self.repo)
     self.run_tool("create", "dashboard", "--kind", "dashboard")
 
@@ -203,3 +203,70 @@ class DeveloperTools(unittest.TestCase):
       error = self.run_tool("replay", "dashboard", "--events", "events", "--allow-code", success=False)
       self.assertIn("events line 3", error["error"])
       self.assertNotIn("RuntimeError", error["error"])
+
+  def test_combined_starter_and_editions(self):
+    self.run_tool("create", "mixed", "--kind", "widget", "--with", "dashboard", "--with", "road",
+                  "--with", "hook", "--target", "starport.distance")
+    path = self.repo / "modules/mixed/module.json"
+    item = json.loads(path.read_bytes())
+    self.assertEqual(len(item["settings"]), 5)
+    item["depends"] = {"dashboard": "^0.1.0"}
+    item["settings"].append({"id": "endpoint", "type": "secret", "label": "Webhook", "default": ""})
+    path.write_text(json.dumps(item))
+    self.assertTrue(self.run_tool("test", "mixed")["ok"])
+    self.run_tool("install", "mixed", "--output", "mixed.zip")
+    import zipfile
+    with zipfile.ZipFile(self.repo / "mixed.zip") as archive:
+      data = json.loads(archive.read("zerog.json"))
+    self.assertEqual([r["id"] for r in data["modules"]], ["dashboard"])
+    self.assertEqual(data["format"], 10)
+    self.assertEqual(data["editions"][0]["format"], 12)
+    self.assertEqual(data["editions"][0]["modules"][0]["id"], "mixed")
+    settings = self.repo / "settings.json"
+    settings.write_text('{"active":false}')
+    frames = self.run_tool("preview", "mixed", "--settings", str(settings))["previews"]
+    self.assertEqual({Path(file).stem for file in frames}, {"Galaxy", "C3", "C3X", "C4"})
+    settings.write_text('{"endpoint":"private"}')
+    result = self.run_tool("preview", "mixed", "--settings", str(settings), success=False)
+    self.assertIn("invalid value", result["error"])
+    self.assertNotIn("private", result["error"])
+    report = self.run_tool("simulate", "mixed", "--allow-code")
+    self.assertGreaterEqual(report["metrics"]["maxCallUs"], 0)
+
+  def test_studio_requires_same_origin_and_explicit_execution(self):
+    import http.client
+    import re
+    with subprocess.Popen([sys.executable, "-B", "zerog.py", "studio"], cwd=self.repo,
+                          env=dict(os.environ, STARPILOT=str(self.checkout)), text=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
+      try:
+        url = proc.stdout.readline().split()[-1].rstrip("/")
+        self.assertTrue(url.startswith("http://127.0.0.1:"))
+        host = url.split("//")[1]
+        def fetch(payload=None, **headers):
+          conn = http.client.HTTPConnection(host, timeout=8)
+          try:
+            if payload is None:
+              conn.request("GET", "/", headers=headers)
+            else:
+              conn.request("POST", "/api", json.dumps(payload), {"Content-Type": "application/json", **headers})
+            response = conn.getresponse()
+            return response.status, response.read().decode()
+          finally:
+            conn.close()
+        status, html = fetch()
+        self.assertEqual(status, 200)
+        token = re.search(r'<script nonce="([^"]+)"', html)[1]
+        self.assertEqual(fetch(Host="invalid")[0], 404)
+        payload = {"action": "workspace"}
+        self.assertEqual(fetch(payload, Origin=url)[0], 403)
+        headers = {"Origin": url, "X-Studio": token}
+        self.assertEqual(fetch(payload, **dict(headers, Origin="null"))[0], 403)
+        self.assertEqual(fetch(payload, **headers)[0], 200)
+        for action in ("replay", "upload"):
+          self.assertEqual(fetch({"id": "dashboard", "action": action}, **headers)[0], 400)
+        self.assertEqual(fetch({"id": "../other", "action": "create", "kind": "service"}, **headers)[0], 400)
+        self.assertEqual(fetch({"id": "dashboard", "action": "preview"}, **headers)[0], 200)
+      finally:
+        proc.terminate()
+        proc.wait(timeout=5)

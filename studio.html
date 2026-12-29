@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeroG Studio</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color-scheme:dark;--line:#303043;--accent:#bca0ff;--dim:#a5a4be;--card:#171723}
+body{margin:0;background:#0e0e18;color:#f7f5ff;font:15px/1.5 system-ui,sans-serif}
+header,.row,nav,label,.tabs{display:flex;align-items:center;gap:12px}
+header{padding:18px 3vw;border-bottom:1px solid var(--line);background:#13131e}
+header strong{font-size:21px;letter-spacing:-.6px}header span,b{color:var(--accent)}
+small,p,.muted{color:var(--dim)}small{font-size:13px}p{margin:6px 0 14px}
+.status{color:#74debb;font-size:13px} .spacer{flex:1}
+main{margin:34px auto;padding:0 3vw;max-width:1510px;display:grid;grid-template-columns:218px minmax(0,1fr);gap:36px}
+h1,h2,h3{margin:0 0 10px;line-height:1.18}h1{font-size:34px;letter-spacing:-1px}h2{font-size:19px}h3{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:var(--dim);margin:0 0 16px}
+button,input,textarea,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:#10101b;padding:10px 14px;min-width:0}
+button{background:#242435;cursor:pointer;font-weight:540}button:hover,button:focus-visible{border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}button.primary{background:var(--accent);color:#140e22;font-weight:650}
+button.plain{background:transparent}button.active{background:#32284a;color:#d1baff;border-color:#554670}
+aside button{display:block;width:100%;text-align:left;background:none;border-color:transparent;margin-bottom:5px;overflow-wrap:anywhere}
+aside .plain{margin-top:18px;color:var(--accent);border-style:dashed;text-align:center}
+aside small{display:block}input:not([type=checkbox]),textarea,select{width:100%}input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px}
+label{margin:12px 0}nav{border-bottom:1px solid var(--line);gap:22px;margin-bottom:24px;overflow:auto}
+nav button,nav button.active{border:0;background:none;padding:15px 0;border-radius:0;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.active{border-color:var(--accent)}article,dialog{background:var(--card);border:1px solid var(--line);padding:22px;border-radius:18px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,30%);gap:18px}
+.tabs{gap:4px;flex-wrap:wrap}.tabs button{padding:6px 12px;font-size:13px;border-radius:8px}
+#screen{border:1px solid #36344b;background:radial-gradient(ellipse at 50% 60%,#292046,#10101b 72%);border-radius:13px;display:grid;place-items:center;padding:24px 5%;margin:18px 0 10px;min-height:300px;overflow:hidden}
+#screen img{width:100%;max-height:430px;object-fit:contain;border-radius:16px}
+#screen img.wide{box-shadow:0 0 0 6px #06060d,0 0 0 7px #414053,0 16px 32px #07071180}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 18px}.chips span{font-size:13px;color:#d5c6ff;border:1px solid #38334b;background:#231f33;border-radius:7px;padding:4px 8px;overflow-wrap:anywhere}
+hr{border:none;border-top:1px solid var(--line);margin:22px 0}section,article,pre,code{min-width:0;overflow-wrap:anywhere}
+textarea,pre,code{font:13px/1.65 ui-monospace,monospace}pre{white-space:pre-wrap;max-height:480px;overflow:auto;color:#c9c7db}
+dialog{width:min(510px,95vw)}dialog::backdrop{background:#06060bd9}#error,.bad{color:#ffb3c1}#error:not(:empty){margin:12px 0}
+#loader{color:var(--accent)}.row{flex-wrap:wrap}#new input,#new select{margin-bottom:10px}#new label{margin:4px 0}
+@media(max-width:980px){main{grid-template-columns:1fr;gap:22px}aside{display:flex;gap:6px;overflow:auto}aside h3{display:none}aside button,aside .plain{margin:0;width:auto;white-space:nowrap}aside small{display:none}}
+@media(max-width:720px){main{margin-top:18px}.grid{grid-template-columns:1fr}article{padding:14px}header .status{display:none}#screen{min-height:160px}nav{gap:16px}}
+</style>
+<header>
+<svg width="37" height="37" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+<circle cx="22" cy="22" r="14" stroke="#b99bff" stroke-width="2.3"/>
+<ellipse cx="22" cy="22" rx="22" ry="6" transform="rotate(-34 22 22)" stroke="#cbb6ff" stroke-width="2.2"/>
+<path d="m32 1 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#fff"/></svg>
+<strong>ZeroG <span>Studio</span></strong><div class="spacer"></div>
+<span id="loader" role="status"></span><div class="status">● &nbsp; Local workspace</div><button id="reload" class="plain">Reload files</button>
+</header>
+<main>
+<aside id="modules"></aside>
+<section>
+<div class="row"><div class="spacer"><h1 id="title">Workspace</h1><p id="description"></p></div>
+<button id="test" class="primary">Check compatibility</button></div>
+<div role="alert" id="error"></div>
+<nav id="nav"></nav>
+<div id="preview" class="grid">
+<article>
+<div class="row"><strong class="spacer">Preview</strong><div class="tabs" id="devices"></div></div>
+<div id="screen"></div><small id="caption"></small><div id="styles" class="tabs"></div>
+</article>
+<article><h3>Module settings</h3><div id="controls"></div><hr><h3>Components</h3><div id="capabilities" class="chips"></div>
+<div id="access"></div></article>
+</div>
+<article id="targets" hidden>
+<h2>Explore the API</h2><p>Search the selected checkout for a function or method. Use its short name when available.</p>
+<form class="row" id="search"><input class="spacer" required minlength="2" maxlength="120" placeholder="Function, class or module" aria-label="Search for a function"><button>Search</button></form>
+<div id="matches"></div><div id="api"></div>
+</article>
+<article id="replay" hidden>
+<h2>Replay events</h2><p>Enter one JSON object per line. The last service response feeds the preview.</p>
+<select id="binding" aria-label="Replay target"></select><textarea id="events" rows="7" aria-label="Events"></textarea>
+<label><input id="allow" type="checkbox">I reviewed this code. Run it locally with my account’s permissions.</label>
+<button id="run" disabled>Run once</button><pre id="results"></pre>
+</article>
+<article id="checks" hidden><h2>Release checks</h2><div id="reports"></div><hr><h2>Send for review</h2>
+<p id="destination"></p><button id="send" hidden>Prepare upload</button><pre id="receipt"></pre></article>
+<article id="manifest" hidden><h2>module.json</h2><pre id="source"></pre></article>
+</section></main>
+<dialog id="new"><form id="create"><h2>New module</h2><p>Start in modules/ with a working layout and editable files.</p>
+<input required name="id" placeholder="Package ID" aria-label="Package ID" maxlength="80" pattern="[A-Za-z0-9_][A-Za-z0-9_.\-]*">
+<input name="name" placeholder="Display name" aria-label="Display name" maxlength="48">
+<input name="author" placeholder="Author" aria-label="Author">
+<select id="kind" name="kind" aria-label="Starter"></select>
+<div class="row" id="addons"></div>
+<input name="target" placeholder="Hook target or short name" aria-label="Hook target">
+<input name="repository" placeholder="Model repository URL" aria-label="Model repository">
+<input name="platform" placeholder="Vehicle platform ID" aria-label="Vehicle platform">
+<hr><div class="row"><span class="spacer"></span><button type="button" id="cancel">Cancel</button><button class="primary">Create files</button></div>
+<div class="bad" role="alert" id="formerror"></div></form></dialog>
+<script nonce="__SESSION__">
+"use strict"
+const $ = id => document.getElementById(id)
+const tabs = {preview:"Overview",targets:"API explorer",replay:"Replay",checks:"Checks & upload",manifest:"Manifest"}
+let workspace, item, ext, selected, values, frames, sample, style, page = "preview", revision = 0, busy = 0
+function el(tag,text="",className="") {
+  const node=document.createElement(tag)
+  node.textContent=text
+  node.className=className
+  return node
+}
+function btn(text,fn,active=false) {
+  const node=el("button",text,active?"active":"")
+  node.type="button"
+  node.onclick=fn
+  return node
+}
+function chips(array) {
+  const row=el("div","","chips")
+  row.append(...array.map(name=>el("span",name)))
+  return row
+}
+function fail(error) { $($("new").open?"formerror":"error").textContent=error.message }
+async function api(action, args={}) {
+  $("loader").textContent="Working…"
+  $("error").textContent=""
+  ++busy
+  try {
+    const res=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json","X-Studio":"__SESSION__"},
+      body:JSON.stringify({action,id:selected,...args})})
+    const data=await res.json()
+    if(!res.ok) throw new Error(data.error || "Restart Studio to refresh this session.")
+    return data
+  } finally { if(!--busy) $("loader").textContent="" }
+}
+function show(key) {
+  page=key
+  $("nav").replaceChildren()
+  for(const [name,title] of Object.entries(tabs)) {
+    $(name).hidden=key!==name
+    if(name==="replay" && !$("binding").length) continue
+    $("nav").append(btn(title,()=>show(name),name===key))
+  }
+}
+async function load(key) {
+  workspace=await api("workspace")
+  const {modules,api:contract,device}=workspace
+  $("modules").replaceChildren(el("h3","Your modules"))
+  for(const mod of modules) {
+    const b=btn(mod.name,()=>select(mod.id))
+    b.dataset.id=mod.id
+    b.append(el("small",mod.version))
+    $("modules").append(b)
+  }
+  $("modules").append(btn("+  New module",()=>{$("formerror").textContent="";$("new").showModal()}))
+  $("modules").lastChild.className="plain"
+  $("kind").replaceChildren(...contract.templates.filter(k=>k!=="system").map(k=>new Option(k,k)))
+  $("api").replaceChildren()
+  for(const k of ["bindings","surfaces","events","access","versions"]) {
+    const value=contract[k] || []
+    $("api").append(el("hr"),el("h3",k),chips(Array.isArray(value)?value:Object.keys(value).map(n=>k==="versions"?n+" "+value[n]:n)))
+  }
+  $("destination").textContent=device ? "Review on "+device+" in Galaxy → ZeroG → Sources while parked." : "Start Studio with --device HOST to send an upload to your parked device."
+  $("send").hidden=!device
+  updateForm()
+  await select(key || modules.find(m=>m.id==="starboard")?.id || modules[0]?.id)
+}
+function updateForm() {
+  const f=$("create").elements, k=f.kind.value
+  $("addons").replaceChildren()
+  if(["widget","service","dashboard","hook","controller","planner","starport"].includes(k)) {
+    const base={widget:"home",controller:"hook",planner:"hook",starport:"hook"}[k] || k
+    for(const part of workspace.addons) {
+      if(part===base || (k==="dashboard" && part==="service"))continue
+      const input=el("input"), label=el("label",part)
+      input.type="checkbox";input.name="include";input.value=part
+      label.prepend(input)
+      $("addons").append(label)
+    }
+  }
+  f.repository.hidden=k!=="models"
+  f.platform.hidden=k!=="radar"
+  updateTarget()
+}
+function updateTarget() {
+  const f=$("create").elements
+  f.target.hidden=f.kind.value!=="hook" && !$("addons").querySelector("input[value=hook]:checked")
+}
+$("kind").onchange=updateForm
+$("addons").onchange=updateTarget
+$("cancel").onclick=()=>$("new").close()
+$("create").onsubmit=async e=>{
+  e.preventDefault()
+  const form=new FormData(e.target), args=Object.fromEntries(form)
+  args.include=form.getAll("include")
+  args.platform=args.platform?[args.platform]:[]
+  if(e.target.elements.target.hidden)args.target=null
+  try{
+    await api("create",args)
+    $("new").close()
+    e.target.reset()
+    await load(args.id)
+  }catch(err){fail(err)}
+}
+
+async function select(key) {
+  const current=++revision
+  selected=key
+  for(const b of $("modules").children)b.classList.toggle("active",!!key && b.dataset.id===key)
+  $("test").disabled=!key
+  $("title").textContent=key || "Create your first module"
+  $("description").textContent=""
+  for(const id of ["results","reports","source","controls","capabilities","access","screen","styles","devices","receipt","binding","caption"])$(id).replaceChildren()
+  show("targets")
+  $("binding").replaceChildren()
+  $("send").disabled=true
+  if(!key)return
+  const next=await api("inspect")
+  if(current!==revision)return
+  item=next
+  ext=item.extension || item.port?.extension || {}
+  values={}
+  sample={}
+  style=0
+  $("title").textContent=item.name
+  $("description").textContent=item.description || ""
+  $("source").textContent=JSON.stringify(item,null,2)
+  $("reports").textContent="Check "+key+" against "+workspace.releases.join(", ")+"."
+  $("send").disabled=true
+  for(const r of item.settings) {
+    const input=el(r.choices?"select":"input"),label=el("label",r.label)
+    values[r.id]=r.default
+    if(r.choices)input.append(...r.choices.map(c=>new Option(c,c)))
+    else input.type=({toggle:"checkbox",slider:"number",text:"text"})[r.type]
+    if(r.type==="slider")Object.assign(input,{min:r.min,max:r.max,step:r.step})
+    if(r.type==="toggle")input.checked=r.default
+    else input.value=r.default
+    input.onchange=()=>{
+      values[r.id]=input.type==="checkbox"?input.checked:input.type==="number"?input.valueAsNumber:input.value
+      preview()
+    }
+    if(r.type==="toggle")label.prepend(input)
+    else {label.style.display="block";label.append(input)}
+    $("controls").append(label)
+  }
+  if(!item.settings.length)$("controls").textContent=item.starboard?"Select a style under the preview.":"No preview controls declared."
+  const parts=[...new Set([...(ext.views||[]).map(v=>v.surface),...Object.keys(ext.bindings||{}),
+    ...["service","sounds","exports","imports"].filter(k=>ext[k]), ...["starboard","port","models","sounds"].filter(k=>item[k])])]
+  $("capabilities").append(...(parts.length?parts:["Files"]).map(k=>el("span",k)))
+  if(ext.access?.length)$("access").append(el("h3","Access"),chips(ext.access))
+  if(ext.service)$("binding").add(new Option("Service events",""))
+  for(const name of Object.keys(ext.bindings || item.port?.targets || {}))$("binding").add(new Option(name,name))
+  $("binding").onchange()
+  show("preview")
+  await preview()
+}
+function theme(view,device) {
+  const color=(v,d)=>/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v)?v:d
+  const {palette:p={},roadColors:r={}}=view,c=(device==="C4"?r.compact:r.large)||{}
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 536 240" font-family="system-ui">'+
+    '<rect width="536" height="240" fill="#151b32"/><circle cx="340" cy="92" r="49" fill="#363453"/>'+
+    '<path fill="#282842" d="M0 70 54 95 128 50 228 110 331 109 430 60 536 102V240H0Z"/>'+
+    '<path fill="#161622" d="M0 110H536V240H0Z"/><path fill="#262737" d="M255 110H281L501 240H33Z"/>'+
+    '<path stroke="'+color(c.laneLines,"white")+'" stroke-width="2" d="M263 110 98 240M273 110 438 240"/>'+
+    '<path fill="'+color(c.path,"#a587ff")+'" stroke="'+color(c.pathEdge,"#dbcdff")+'" d="M266 112H270L351 240H185Z"/>'+
+    '<rect x="17" y="17" width="86" height="85" rx="16" fill="'+color(p.cardFill,"#14142a")+'" stroke="'+color(p.cardBorder,"#bea6ff")+'"/>'+
+    '<g text-anchor="middle" fill="'+color(p.text,"white")+'"><text x="60" y="63" font-size="37" font-weight="650">52</text><text x="60" y="85" font-size="13">mph</text></g></svg>'
+}
+async function preview(device) {
+  const current=++revision
+  $("styles").replaceChildren()
+  $("error").textContent=""
+  if(item.starboard) {
+    const options=item.starboard.styles
+    $("styles").append(...options.map((s,i)=>btn(s.name,()=>{style=i;preview(device)},style===i)))
+    frames=Object.fromEntries(["C4","C3","C3X"].map(d=>[d,theme(options[style],d)]))
+    $("caption").textContent="Style sample · Road colors and widget palette"
+  } else if(ext.views?.length) {
+    try{
+      const result=await api("preview",{settings:values,data:sample})
+      if(current!==revision)return
+      frames=result
+    }catch(err){
+      if(current!==revision)return
+      frames={}
+      if(!err.message.includes("No enabled views"))fail(err)
+    }
+    $("caption").textContent="Layout preview · Switches only affect this session."
+  } else {
+    frames={}
+    $("caption").textContent=""
+  }
+  const available=["C4","C3","C3X","Galaxy"].filter(d=>frames[d])
+  function draw(d) {
+    $("devices").replaceChildren(...available.map(name=>btn(name,()=>draw(name),name===d)))
+    if(!d) {
+      $("screen").replaceChildren(el("p",ext.views?.length?"All views are switched off.":"This module has no preview. Check its files under Manifest."))
+      return
+    }
+    const img=el("img","",d==="Galaxy"?"":"wide")
+    img.alt=d+" preview"
+    img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(frames[d])
+    $("screen").replaceChildren(img)
+    if(item.starboard)for(const button of $("styles").children)button.onclick=()=>{style=[...$("styles").children].indexOf(button);preview(d)}
+  }
+  draw(available.includes(device)?device:available[0])
+}
+$("binding").onchange=()=>{
+  $("allow").checked=false
+  $("run").disabled=true
+  $("events").value=$("binding").value?'{"args":[],"stock":null}':(ext.service?.events||[]).map(event=>JSON.stringify({event,data:{}})).join("\n")
+}
+$("allow").onchange=()=>$("run").disabled=!$("allow").checked
+$("run").onclick=async()=>{
+  const key=selected, binding=$("binding").value
+  const request=api("replay",{events:$("events").value,settings:values,binding,allowCode:$("allow").checked})
+  $("allow").checked=false
+  $("allow").onchange()
+  const data=await request
+  if(key!==selected)return
+  const timing=data.metrics?" · "+data.metrics.cpuMs+" ms CPU · Slowest call "+data.metrics.maxCallUs+" µs":""
+  $("results").textContent=data.samples+" samples"+timing+" · "+data.totalMs+" ms including startup\n"+
+    (data.skipped||"Last 20 results\n"+JSON.stringify(data.results,null,2))
+  if(!binding && data.results.length){sample=data.results.at(-1).data;await preview("Galaxy")}
+}
+$("test").onclick=async()=>{
+  const key=selected
+  show("checks")
+  $("send").disabled=true
+  $("reports").textContent="Checking the package and its dependencies…"
+  const {results}=await api("check")
+  if(key!==selected)return
+  $("reports").replaceChildren()
+  for(const r of results) {
+    $("reports").append(el("hr"),el("strong",r.ok?"✓  Compatible":"Check failed",r.ok?"status":"bad"),el("pre",r.release),
+      el("p",r.ok?"Format "+r.format+" · "+r.packages.join(", "):r.error),el("pre",(r.notes||[]).join("\n")))
+  }
+  $("send").disabled=!results[0].ok
+}
+$("send").onclick=async()=>{
+  const key=selected
+  const review=await api("bundle")
+  if(key!==selected || !confirm("Send "+key+" and dependencies ("+review.size+" bytes) to "+review.device+" for review while parked?"))return
+  $("receipt").textContent=(await api("upload",{sha256:review.sha256})).next
+}
+$("search").onsubmit=async e=>{
+  e.preventDefault()
+  const {targets,truncated}=await api("search",{query:e.target.elements[0].value})
+  $("matches").replaceChildren(el("p",targets.length+(truncated?"+":"")+" matches"))
+  for(const row of targets)$("matches").append(el("hr"),el("b",row.alias || row.target),el("pre",row.target+"("+row.signature+") · line "+row.line))
+}
+$("reload").onclick=()=>load(selected)
+window.onunhandledrejection=e=>{e.preventDefault();fail(e.reason)}
+load()
+</script>
+</html>

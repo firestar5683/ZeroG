@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parent
 MODULE_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}")
 CATALOG = ROOT / "catalog.py"
 KINDS = ("widget", "dashboard", "service", "library", "hook", "controller", "planner", "starport", "theme", "models", "radar", "system")
+ADDONS = ("home", "road", "dashboard", "service", "hook")
 TARGETS = {"controller": "lateral.controller", "planner": "planner.longitudinal", "starport": "starport.distance"}
 SERVICE = '''def handle(event, data, context):
   if event == "action":
@@ -85,6 +87,8 @@ def folder(key):
 def scaffold(args):
   key, kind = args.id, args.kind
   require(kind == "radar" or args.radar_api is None, "Use --radar-api with --kind radar")
+  include = set(args.include)
+  require(not include or kind in {"widget", "dashboard", "service", "hook", *TARGETS}, "Choose an extension starter to combine components")
   dest = folder(key)
   require(not dest.exists(), f"{dest} already exists")
   if kind == "system":
@@ -112,29 +116,51 @@ def scaffold(args):
       ext.update(access=["python"], exports=["transform"])
       files["extension/library.py"] = "def transform(value):\n  return value\n"
     else:
-      item["settings"] = [{"id": "active", "type": "toggle", "label": "Enable " + title[:32], "default": True}]
-      if kind in TARGETS or kind == "hook":
+      item["settings"] = []
+      primary = "hook" if kind in TARGETS else "home" if kind == "widget" else kind
+      include.add(primary)
+      if "dashboard" in include:
+        include.add("service")
+
+      def switch(part, label):
+        if primary == "dashboard" and part == "service" and not args.include:
+          return "active"
+        key = "active" if part == primary else part
+        item["settings"].append({"id": key, "type": "toggle", "label": label, "default": True})
+        return key
+
+      if "hook" in include:
         target = args.target or TARGETS.get(kind)
         require(target, "Choose --target using the api command")
         display = target in ("audio.load", "road.render") or target.startswith((
           "starport.", "home.", "openpilot.starpilot.ui.", "openpilot.selfdrive.ui.", "openpilot.starpilot.system.starport."))
-        ext.update(access=["python"] if display else ["python", "driving"], bindings={target: {"handler": "apply", "when": "active"}})
+        ext["access"] += ["python"] if display else ["python", "driving"]
+        ext["bindings"] = {target: {"handler": "apply", "when": switch("hook", "Enable " + title[:32])}}
         files["extension/hooks.py"] = ("async " + HOOK.replace("return next_call", "return await next_call")
                                        if target.endswith("@async") else HOOK)
-      elif kind == "widget":
-        ext.update(access=["display"], views=[
-          {"id": "tile", "surface": "home", "title": title, "text": "Tap to open", "animation": "orbit", "open": "details", "when": "active"},
-          {"id": "details", "surface": "galaxy", "title": title, "text": "Ready", "when": "active"}])
-        files["extension/content.json"] = "{}\n"
-      else:
+      if "service" in include:
+        ext["access"].append("python")
         events = ["startup", "tick"]
-        ext.update(access=["python"], service={"events": events, "mode": "parked", "period": 5, "when": "active"})
+        ext["service"] = {"events": events, "mode": "parked", "period": 5, "when": switch("service", "Run while parked")}
         files["extension/service.py"] = SERVICE
-        if kind == "dashboard":
-          ext["access"].extend(["display", "actions"])
-          events.append("action")
-          ext["views"] = [{"id": "summary", "surface": "galaxy.home", "title": title, "key": "value", "chart": "history", "open": "detail", "when": "active"},
-                          {"id": "detail", "surface": "galaxy.home", "title": title, "page": "detail", "key": "value", "action": "reset", "when": "active"}]
+      views = []
+      if "home" in include:
+        when = switch("home", "Show on home screen")
+        views.extend([{"id": "tile", "surface": "home", "title": title, "text": "Tap to open", "animation": "orbit", "open": "details", "when": when},
+                      {"id": "details", "surface": "galaxy", "title": title, "text": "Ready", "when": when}])
+        files["extension/content.json"] = "{}\n"
+      if "road" in include:
+        views.append({"id": "road", "surface": "road", "title": title, "text": "Ready", "when": switch("road", "Show on road")})
+      if "dashboard" in include:
+        ext["access"].append("actions")
+        events.append("action")
+        when = switch("dashboard", "Show in Galaxy")
+        views.extend([{"id": "summary", "surface": "galaxy.home", "title": title, "key": "value", "chart": "history", "open": "detail", "when": when},
+                      {"id": "detail", "surface": "galaxy.home", "title": title, "page": "detail", "key": "value", "action": "reset", "when": when}])
+      if views:
+        ext["views"] = views
+        ext["access"].append("display")
+      ext["access"] = sorted(set(ext["access"]))
   dest.parent.mkdir(exist_ok=True)
   with tempfile.TemporaryDirectory(dir=ROOT) as temp:
     draft = Path(temp) / key
@@ -158,13 +184,22 @@ def emit_catalog(checkout, ids):
   return run_catalog(checkout, "--emit", *(f"--only={key}" for key in ids))
 
 
+def flat_catalog(raw):
+  data = json.loads(raw)
+  for edition in data.pop("editions", []):
+    data["format"] = max(edition["format"], data["format"])
+    data["modules"].extend(edition["modules"])
+  data["modules"].sort(key=lambda item: item["id"])
+  return data
+
+
 def diagnose(checkouts, ids=()):
   reports = []
   for checkout in checkouts:
     report = {"release": str(checkout)}
     try:
       result = emit_catalog(checkout, ids)
-      catalog = json.loads(result.stdout)
+      catalog = flat_catalog(result.stdout)
       report.update(ok=True, format=catalog["format"], packages=[p["id"] for p in catalog["modules"]],
                     notes=result.stderr.decode().splitlines())
       if not ids:
@@ -181,7 +216,7 @@ def bundle(checkout, ids):
   contents = io.BytesIO()
   with zipfile.ZipFile(contents, "w") as archive:
     archive.writestr(zipfile.ZipInfo("zerog.json"), raw)
-    for item in json.loads(raw)["modules"]:
+    for item in flat_catalog(raw)["modules"]:
       for f in item["files"]:
         file = folder(item["id"]) / "files" / f["path"]
         require(file.resolve().is_relative_to(ROOT) and file.stat().st_size <= 40 * 1024**2, "Unexpected upload file")
@@ -267,13 +302,13 @@ def api(checkout, query=""):
 def settings_for(item, path):
   from openpilot.starpilot.galaxy import zerog
   rows = zerog.settings_schema(item.get("settings", []))
-  values = {row["id"]: row["default"] for row in rows}
+  values = {row["id"]: row["default"] for row in rows if row["type"] != "secret"}
   if path:
     selected = json.loads(path.read_bytes())
     require(isinstance(selected, dict), "Use a JSON object keyed by setting ID")
     for key, value in selected.items():
       row = next((r for r in rows if r["id"] == key), None)
-      require(row is not None and zerog.valid_setting(row, value), f"Unknown setting or invalid value for {key}")
+      require(row is not None and row["type"] != "secret" and zerog.valid_setting(row, value), f"Unknown setting or invalid value for {key}")
     values.update(selected)
   return values
 
@@ -372,22 +407,39 @@ def simulate(args, catalog):
       if args.binding:
         callback = getattr(ext.code_module(base, item, [item], "hooks"), component["handler"])
     if args.binding:
-      return {"results": [replay_hook(callback, args.binding, settings, row) for row in rows]}
+      return measured(rows, lambda row: replay_hook(callback, args.binding, settings, row))
 
     services = release_module(args.starpilot, "software.zerog_services")
     context = services.Context(base, base, item, [item])
     handle = ext.code_module(base, item, [item], "service").handle
-    results = []
     last = {}
-    for row in rows:
+
+    def run(row):
+      nonlocal last
+      if hasattr(context, "outbox"):
+        context.outbox.clear()
       value = handle(row["event"], row.get("data", {}), context)
       if value is not None:
         last = copy.deepcopy(services.output(value))
-      results.append({"event": row["event"], "data": last})
-    return {"results": results}
+      result = {"event": row["event"], "data": last}
+      if getattr(context, "outbox", None):
+        result["messages"] = copy.deepcopy(context.outbox)
+      return result
+    return measured(rows, run)
 
 
-def preview(args):
+def measured(rows, callback):
+  results = []
+  longest = 0
+  cpu = time.process_time_ns()
+  for row in rows:
+    start = time.perf_counter_ns()
+    results.append(callback(row))
+    longest = max(longest, time.perf_counter_ns() - start)
+  return {"results": results, "metrics": {"cpuMs": round((time.process_time_ns() - cpu) / 1e6, 3), "maxCallUs": round(longest / 1000)}}
+
+
+def preview(args, inline=False):
   import html
   ext_api = release_module(args.starpilot, "software.zerog_extensions")
   from openpilot.starpilot.software.zerog_services import output
@@ -466,6 +518,8 @@ def preview(args):
     require(result, "No enabled views to preview with these settings")
     return result
   frames = render()
+  if inline:
+    return frames
   if not args.live:
     args.output.mkdir(parents=True, exist_ok=True)
     paths = []
@@ -500,7 +554,7 @@ def preview(args):
     server.serve_forever()
 
 
-def mcp(checkout):
+def mcp(checkout, against=()):
   """Read-only stdio tools. The caller fixes the checkout before startup."""
   tools = [{"name": name, "description": desc, "annotations": {"readOnlyHint": True},
             "inputSchema": {"type": "object", "properties": props, "additionalProperties": False}}
@@ -534,9 +588,9 @@ def mcp(checkout):
         ids = args.get("ids", [])
         require(type(ids) is list and len(ids) <= 64 and all(type(key) is str and MODULE_ID.fullmatch(key) for key in ids), "Invalid module IDs")
         if name == "validate":
-          data = diagnose([checkout], ids)
+          data = diagnose([checkout, *against], ids)
         elif name == "templates":
-          data = {"templates": api(checkout)["templates"]}
+          data = {"templates": api(checkout)["templates"], "components": ADDONS}
         else:
           data = api(checkout, query)
         result = {"content": [{"type": "text", "text": dumps(data)}], "isError": data.get("ok") is False}
@@ -558,7 +612,7 @@ def publish(args):
   raw = run_catalog(args.starpilot, "--emit").stdout
   require(raw == (ROOT / "zerog.json").read_bytes(), "Regenerate and commit zerog.json first")
   git("ls-files", "--error-unmatch", "zerog.json", *(f'modules/{m["id"]}/files/{f["path"]}'
-                                                     for m in json.loads(raw)["modules"] for f in m["files"]))
+                                                     for m in flat_catalog(raw)["modules"] for f in m["files"]))
   branch = git("symbolic-ref", "--short", "HEAD")
   require(git("rev-parse", "--abbrev-ref", "@{upstream}") == "origin/" + branch, "Use an existing same-name origin branch")
   remote = git("ls-remote", "--exit-code", "origin", "refs/heads/" + branch).split()[0]
@@ -573,7 +627,7 @@ def publish(args):
 def main():
   parser = argparse.ArgumentParser(description=__doc__)
   sub = parser.add_subparsers(required=True, dest="command")
-  for cmd in ("create", "api", "test", "preview", "simulate", "replay", "install", "publish", "mcp"):
+  for cmd in ("studio", "create", "api", "test", "preview", "simulate", "replay", "install", "publish", "mcp"):
     p = sub.add_parser(cmd)
     p.add_argument("--starpilot", type=Path, default=os.environ.get("STARPILOT"), help="Path to a trusted StarPilot release")
     if cmd in ("create", "preview", "simulate", "replay"):
@@ -584,13 +638,17 @@ def main():
       p.add_argument("--name")
       p.add_argument("--author", default="Developer")
       p.add_argument("--target")
+      p.add_argument("--with", dest="include", action="append", default=[], choices=ADDONS, help="Add a component to an extension. Repeat as needed.")
       p.add_argument("--repository")
       p.add_argument("--from", dest="source")
       p.add_argument("--platform", action="append", default=[])
       p.add_argument("--dashcam", action="store_true")
     if cmd in ("test", "install"):
       p.add_argument("ids", metavar="ID", nargs="*", help="Limit to these modules and their dependencies. Defaults to the whole catalog.")
-    if cmd == "test":
+    if cmd == "studio":
+      p.add_argument("--port", type=int, default=0)
+      p.add_argument("--device", help="Configured SSH host for reviewing uploads while parked")
+    if cmd in ("test", "studio", "mcp"):
       p.add_argument("--against", type=Path, action="append", default=[], help="Additional trusted release checkout. Repeat as needed.")
     if cmd == "api":
       p.add_argument("--search", default="")
@@ -620,15 +678,18 @@ def main():
     return diagnose([args.starpilot, *(p.resolve() for p in args.against)], args.ids)
   if args.command == "api":
     return api(args.starpilot, args.search)
+  if args.command == "studio":
+    from studio import serve
+    return serve(args, sys.modules[__name__])
   if args.command == "mcp":
-    return mcp(args.starpilot)
+    return mcp(args.starpilot, [p.resolve() for p in args.against])
   if args.command == "preview":
     return preview(args)
   if args.command in ("simulate", "replay"):
     require(args.allow_code, "Review the module first. Local replay runs code with your privileges. Confirm with --allow-code.")
     if os.getenv("ZEROG_REPLAY_CHILD") == "1":
       with contextlib.redirect_stdout(sys.stderr):
-        return simulate(args, json.loads(emit_catalog(args.starpilot, [args.id]).stdout))
+        return simulate(args, flat_catalog(emit_catalog(args.starpilot, [args.id]).stdout))
     result = subprocess.run([sys.executable, "-B", *sys.argv], capture_output=True, check=False,
                             env=dict(os.environ, ZEROG_REPLAY_CHILD="1"), timeout=30)
     if result.returncode:
@@ -640,16 +701,22 @@ def main():
     return json.loads(result.stdout)
   if args.command == "install":
     data = bundle(args.starpilot, args.ids)
-    sha = hashlib.sha256(data).hexdigest()
     if args.output:
+      sha = hashlib.sha256(data).hexdigest()
       with args.output.open("xb") as stream:
         stream.write(data)
       return {"file": str(args.output), "sha256": sha}
-    require(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@-]{0,190}", args.device), "Use a configured SSH host")
-    subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "--", args.device,
-                    UPLOAD.replace("EXPECTED_DIGEST", sha)], input=data, check=True, timeout=90)
-    return {"sha256": sha, "next": "Open Galaxy → ZeroG → Sources → Review upload to inspect and install."}
+    return upload(data, args.device)
   return publish(args)
+
+
+def upload(data, device):
+  sha = hashlib.sha256(data).hexdigest()
+  require(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@-]{0,190}", device), "Use a configured SSH host")
+  subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "--", device,
+                  UPLOAD.replace("EXPECTED_DIGEST", sha)], input=data, check=True, timeout=90)
+  return {"sha256": sha, "next": "Open Galaxy → ZeroG → Sources → Review upload to inspect and install."}
+
 
 
 if __name__ == "__main__":

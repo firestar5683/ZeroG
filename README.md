@@ -10,4 +10,10 @@ This is the example repo that comes with ZeroG. If you removed it, go to **Galax
 | [Sad Trombone](modules/sad-trombone) | Plays a sad trombone when you engage. Works with or without StarBoard. |
 | [Dodge Intrepid Port](modules/dodge-intrepid) | Install it and restart to add a 2003 Dodge Intrepid to the vehicle list. Yes, you can select it. No, it won't drive a Dodge Intrepid. Dashcam Mode only. Switch back to Auto before removing it. |
 
+## ZeroG Studio
+
+From this folder, run `python3 zerog.py studio --starpilot ../StarPilot` and open the local link. Use the path to a StarPilot checkout you trust.
+
+Pick StarBoard to try the colors or choose **New module** to start your own. [See how to preview it, check other releases and try it on your comma](HOWTO.md#zerog-studio).
+
 [Make your own StarBoard theme](HOWTO.md#make-a-starboard-theme)

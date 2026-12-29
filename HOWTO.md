@@ -14,7 +14,7 @@ Already have code in a branch? [Package it in one command](#my-code-is-already-i
 
 ## Start a module from scratch
 
-Fork the [example ZeroG repo](https://github.com/firestar5683/ZeroG). Keep `catalog.py` and `zerog.py`. Remove the example folders you don't want in your repo. You can put as many of your own modules in it as you like, up to 64 per catalog.
+Fork the [example ZeroG repo](https://github.com/firestar5683/ZeroG). Keep `catalog.py`, `zerog.py`, `studio.py` and `studio.html` together. Remove the example folders you don't want in your repo. You can put as many of your own modules in it as you like, up to 64 per catalog.
 
 Set `STARPILOT` to a clean copy of StarPilot you trust. The checker imports code from it. Activate that checkout's Python environment and run these commands in your ZeroG fork. The tools need Python 3.11 or newer. For pictures and some older releases you'll also need Pillow.
 
@@ -38,6 +38,18 @@ Set `ID` to the folder name you want and `AUTHOR` to the name you want people to
 | A model list | `models` | A reference to your `--repository` URL |
 | A radar decoder | `radar` | The interface for your `--platform`. It reports no completed scan until you implement it. |
 | Changes you already committed | `system` | The [branch importer](#my-code-is-already-in-a-branch). Pass `--from` and any required `--platform` arguments. |
+
+### ZeroG Studio
+
+Run `python3 zerog.py studio` with `STARPILOT` set as above. Open the address it prints on this computer. Close the server with Ctrl+C when you're done.
+
+1. Choose **New module**. Pick a starter and check the extra parts you want. You can put a Home widget, a road card, a page in Galaxy, a service and a hook in one module. You can also use `python3 zerog.py create "$ID" --kind widget --with road --with dashboard`. Add `--with hook --target "$TARGET"` for a function you found in **API explorer**.
+2. Open `modules/$ID` in your editor. The starter gives you the files and wires up the switches. Write the code for your feature, change the labels and tap **Reload files**. Try each switch on its own. Only screens with a visible view appear in the preview. The StarBoard preview samples the palette and road colors.
+3. **Check compatibility** runs the same checks as `test`. Pass `--against PATH` when starting Studio to check another checkout too. Repeat it for each release. An older release may handle the rest of your catalog even if it can't use this package.
+4. For a service or hook you trust, select **Replay**. Paste one JSON object per line as described [below](#can-i-see-it-without-pushing-it). Replay runs Python as you. Check the output, CPU time and slowest call. The total time includes startup. You'll see the last 20 results and the preview can use the final service result. Try it on the comma before drawing conclusions about performance.
+5. To send it to your parked development device, start Studio with `--device HOST`. Check the package, prepare the upload and confirm the destination. A change to the bundle after that review cancels the upload. Finish in **Galaxy → ZeroG → Sources → Review upload**.
+
+Use the [branch importer](#my-code-is-already-in-a-branch) for an existing System change. Studio won't pick a branch or publish anything for you.
 
 ### Where do I hook in?
 
@@ -197,9 +209,28 @@ Once you install StarBoard, open **Galaxy → ZeroG → Installed** and tap **Se
 
 ## What if my module needs another module?
 
-Put `depends` in `module.json` with the other module's ID as the key and the exact version as the value. Use `conflicts` for an array of IDs that can't run alongside yours. Both look in your source. Nobody gets a second package installed behind their back. They'll see what they need to install or disable. Don't make two packages require each other.
+Put the package ID and version in `depends` in `module.json`. Use `conflicts` for IDs you can't run alongside. Both use the same source. If a dependency is missing, Galaxy checks the sources the user already has and includes the required changes in one review. It won't add a source for them. Each package needs approval.
 
-## Where do the toggles go?
+| Version | What will work |
+| --- | --- |
+| `1.2.3` | Just that version |
+| `~1.2.3` | From 1.2.3 up to, but excluding, 1.3.0 |
+| `^1.2.3` | From 1.2.3 up to, but excluding, 2.0.0 |
+| `^0.2.3` | From 0.2.3 up to, but excluding, 0.3.0 |
+
+A caret keeps the first nonzero component fixed. Pin a prerelease exactly. If you can work without the package, use `optionalDepends`. Look up its ID in `context.optional` in a service or `optional` in an extension hook. You'll get the enabled version if it matches. Otherwise the key is missing. Keep imports from other sources pinned to an exact version.
+
+Ranges, optional dependencies, text and private settings, CAN subscriptions and service messages need `Studio: 1` and catalog format 12. Run the generator once. It groups packages by the features they need in the same `zerog.json`. Check each package against the oldest release you're telling people it works on.
+
+## Service inputs
+
+Use `python3 zerog.py api` to see what the checkout already provides. Stick with the standard events if they have what you need.
+
+- **A field the user fills in.** Set `type` to `text` for up to 192 printable characters. Use `secret` for a webhook with a token. Give it an empty string as the default. The user fills it in directly in Galaxy. In the service, call `context.secret(key)` and handle `None`. The value stays out of regular settings, shared lists and restore points. A new package build can require entering it again. Don't print it or send it to a card. The service has access to the value.
+- **A few CAN IDs.** Add `can` to `extension.access` and `service.events`. Set `service.can` to a list of up to 16 unique `[bus, address]` pairs as integers. Read `data["frames"]`. Each frame includes `bus`, `address`, hex `data` and a monotonic `timestamp` in nanoseconds. You get the latest value sampled for each matching pair. You can't send frames here. Don't count packets or use this for a radar decoder.
+- **Data from another service.** Both packages need `messages` access and the same source. List topic names in `service.publish`. Send a dictionary with `context.emit(topic, fields)`. In the other module add `message` to `service.events` and list `ID/topic` strings under `service.subscribe`. The event dictionary is keyed by those strings. Allow for missed updates, an absent publisher and a restart. Keep the whole outgoing batch under 1 KiB and the combined subscription under 2 KiB.
+
+## Where do the toggles go?## Where do the toggles go?
 
 If you're putting five things in one module, somebody's going to want two of them. Give people a switch for each thing they can use on its own. If two features have to work together, say why.
 
