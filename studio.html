@@ -327,9 +327,11 @@ $("test").onclick=async()=>{
 }
 $("send").onclick=async()=>{
   const key=selected
+  $("receipt").textContent=""
   const review=await api("bundle")
   if(key!==selected || !confirm("Send "+key+" and dependencies ("+review.size+" bytes) to "+review.device+" for review while parked?"))return
-  $("receipt").textContent=(await api("upload",{sha256:review.sha256})).next
+  const receipt=await api("upload",{sha256:review.sha256})
+  if(key===selected)$("receipt").textContent=receipt.next+"\nCompare this SHA-256 in Galaxy before installing.\n"+receipt.sha256
 }
 $("search").onsubmit=async e=>{
   e.preventDefault()
