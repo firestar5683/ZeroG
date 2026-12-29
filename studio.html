@@ -94,6 +94,7 @@ summary{cursor:pointer;font-weight:550}details[open] summary{margin-bottom:12px}
 .signal input[type=range]{cursor:ew-resize;padding:0;margin:0;accent-color:var(--accent)}
 .signal .chip{color:#82e5cc;background:#143332;padding:4px 9px;border-radius:7px;font-size:12px}
 #trace button,#flow button,#replay button:not(.primary){font-size:13px;padding:7px 11px}
+#trace select{width:auto;max-width:100%;padding:6px 10px;font-size:14px}
 #trace .row{gap:8px}.signal .stat{font-size:13px;color:#ccc6e4}
 #flow{display:grid;gap:14px}
 .step{display:grid;align-items:start;grid-template-columns:28px minmax(0,1fr);gap:10px;position:relative}
@@ -861,7 +862,7 @@ function trace(data,binding) {
   select.setAttribute("aria-label","Output field")
   const preferred=ext.views?.find(v=>v.key)?.key
   if(!binding && keys.length){
-    select.append(...keys.map(k=>new Option(k,k)))
+    select.append(...keys.map(k=>new Option(ext.views?.find(v=>v.key===k)?.title || k,k)))
     if(keys.includes(preferred))select.value=preferred
     if(keys.length>1)header.append(select)
   }
@@ -869,9 +870,9 @@ function trace(data,binding) {
   scrub.type="range"
   scrub.min=0
   scrub.setAttribute("aria-label","Replay sample")
+  let series=rows
   const draw=()=>{
     const key=select.value
-    const series=key?rows.filter(r=>Number.isFinite(r.data[key])):rows
     const i=Number(scrub.value), row=series[i], view=ext.views?.find(v=>v.key===key)
     result.replaceChildren()
     if(binding) {
@@ -882,7 +883,7 @@ function trace(data,binding) {
         const metric=el("div","","row")
         const reading=el("span",String(values[i]),"metric")
         reading.append(el("span",view?.unit || key,"unit"))
-        metric.append(reading,el("small",view?.title || row.event))
+        metric.append(reading,el("small",keys.length>1?key:view?.title || row.event))
         result.append(metric,chart(values,i))
       }else result.append(el("pre",JSON.stringify(row.data,null,2)))
       sample=row.data
@@ -894,9 +895,13 @@ function trace(data,binding) {
     count.replaceChildren(el("small",(binding?"Hook":row.event)+" · "+(i+1)+" of "+series.length+" shown","spacer"),
       el("small",data.samples+" samples · "+(data.metrics?.cpuMs??"—")+" ms CPU"))
   }
+  scrub.max=rows.length-1
+  scrub.value=scrub.max
   select.onchange=()=>{
-    scrub.max=(select.value?rows.filter(r=>Number.isFinite(r.data[select.value])).length:rows.length)-1
-    scrub.value=scrub.max
+    const current=rows.indexOf(series[Number(scrub.value)])
+    series=select.value?rows.filter(r=>Number.isFinite(r.data[select.value])):rows
+    scrub.max=series.length-1
+    scrub.value=Math.max(0,series.findLastIndex(row=>rows.indexOf(row)<=current))
     scrub.hidden=+scrub.max<1
     draw()
   }
