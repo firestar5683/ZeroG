@@ -42,6 +42,71 @@ class DeveloperTools(unittest.TestCase):
     report = self.run_tool("test", "radar2", "--against", "old", success=False)
     self.assertIn("Radar API 2", report["results"][-1]["error"])
 
+  def test_signal_dashboard(self):
+    self.run_tool("create", "scope", "--kind", "dashboard", "--signal", "vehicle.vEgo")
+    path = self.repo / "modules/scope/module.json"
+    spec = json.loads(path.read_bytes())["extension"]
+    self.assertEqual(spec["service"]["mode"], "parked")
+    self.assertEqual(spec["service"]["events"], ["startup", "vehicle", "action"])
+    self.assertIn("vehicle", spec["access"])
+    self.assertNotIn("driving", spec["access"])
+    (self.repo / "samples").write_text('{"event":"vehicle","data":{"vEgo":12.5}}\n{"event":"vehicle","data":{"vEgo":18}}\n'
+                                        '{"event":"action","data":{"name":"reset"}}\n')
+    result = self.run_tool("replay", "scope", "--events", "samples", "--allow-code")
+    self.assertEqual(result["results"][1]["data"], {"value": 18, "history": [12.5, 18]})
+    self.assertEqual(result["results"][2]["data"]["history"], [])
+    self.run_tool("create", "invalid", "--kind", "dashboard", "--signal", "vehicle.unknown", success=False)
+    self.assertFalse((self.repo / "modules/invalid").exists())
+
+  def test_manifest_form(self):
+    from argparse import Namespace
+    from unittest.mock import patch
+    import studio
+    import zerog
+
+    args = Namespace(starpilot=self.checkout, against=[], device=None)
+    path = self.repo / "modules/dashboard/module.json"
+    original = json.loads(path.read_bytes())
+    private = {"type": "secret", "id": "endpoint", "label": "Endpoint", "default": ""}
+    original["settings"].append(private)
+    path.write_text(json.dumps(original))
+    with patch.object(zerog, "ROOT", self.repo), patch.object(zerog, "CATALOG", self.repo / "catalog.py"):
+      def call(action, **payload):
+        return studio.dispatch(zerog, args, dict(id="dashboard", action=action, **payload))
+
+      inspected = call("inspect")
+      self.assertNotIn(private, inspected["item"]["settings"])
+      digest = inspected["revision"]
+      changes = {"description": "Cornering and navigation", "testedOn": ["7.1.5"],
+                 "service": {"events": ["action", "vehicle"], "mode": "parked", "period": 10},
+                 "toggles": [{"id": "history", "label": "Plot history", "default": True}],
+                 "views": {"summary": {"when": "history", "unit": " m/s", "accent": "#9372af"}}}
+      call("save", changes=changes, revision=digest)
+      saved = json.loads(path.read_bytes())
+      self.assertIn(private, saved["settings"])
+      self.assertEqual(saved["description"], changes["description"])
+      self.assertIn("vehicle", saved["extension"]["access"])
+      self.assertEqual(saved["extension"]["views"][0]["when"], "history")
+      self.assertEqual(saved["extension"]["views"][1], original["extension"]["views"][1])
+      self.assertFalse((self.repo / "zerog.json").exists())
+      with self.assertRaisesRegex(ValueError, "changed on disk"):
+        call("save", changes={"name": "Stale"}, revision=digest)
+      digest = call("inspect")["revision"]
+      for invalid in ({"id": "elsewhere"}, {"service": {"period": 0}}, {"views": {"summary": {"when": "missing"}}},
+                      {"toggles": [{"id": "endpoint", "label": "Hide", "default": False}]}, {"testedOn": ["invalid"]}):
+        with self.assertRaises(ValueError):
+          call("save", changes=invalid, revision=digest)
+        self.assertEqual(json.loads(path.read_bytes()), saved)
+      call("catalog")
+      self.assertTrue((self.repo / "zerog.json").is_file())
+      other = self.repo / "outside"
+      path.rename(other)
+      path.symlink_to(other)
+      with self.assertRaises(ValueError):
+        call("save", changes={"name": "Linked"}, revision=digest)
+      self.assertEqual(json.loads(other.read_bytes()), saved)
+
+
   def test_settings(self):
     settings = self.repo / "settings.json"
     for value in ({"unknown": True}, {"active": 1}):

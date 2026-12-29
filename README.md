@@ -14,6 +14,6 @@ This is the example repo that comes with ZeroG. If you removed it, go to **Galax
 
 From this folder, run `python3 zerog.py studio --starpilot ../StarPilot` and open the local link. Use the path to a StarPilot checkout you trust.
 
-Pick StarBoard to try the colors or choose **New module** to start your own. [See how to preview it, check other releases and try it on your comma](HOWTO.md#zerog-studio).
+Try **API explorer → carState → vEgo** to build a dashboard. Studio generates the Python service and manifest. Use **Replay** to feed it sample data and **Manifest** to edit the listing and cards. [See how to preview it, check other releases and try it on your comma](HOWTO.md#zerog-studio).
 
 [Make your own StarBoard theme](HOWTO.md#make-a-starboard-theme)

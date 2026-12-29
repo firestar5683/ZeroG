@@ -84,9 +84,38 @@ def folder(key):
   return dest
 
 
+EVENT_ACCESS = {
+  "navigation": "navigation", "route": "navigation", "externalgps": "location", "location": "location", "model": "models",
+  "sensors": "sensors", "rotation": "sensors", "vehicle": "vehicle", "controls": "vehicle", "engage": "vehicle",
+  "disengage": "vehicle", "radar": "vehicle", "action": "actions",
+}
+
+
+def signal_service(event, field):
+  return f'''def handle(event, data, context):
+  if event == "action":
+    context.state.clear()
+    return {{"value": "—", "history": []}}
+  if event != {event!r} or {field!r} not in data:
+    return None
+  value = data[{field!r}]
+  if type(value) not in (int, float):
+    return {{"value": str(value)[:64]}}
+  history = context.state.setdefault("history", [])
+  history.append(round(value, 2))
+  del history[:-32]
+  return {{"value": history[-1], "history": history}}
+'''
+
+
 def scaffold(args):
   key, kind = args.id, args.kind
   require(kind == "radar" or args.radar_api is None, "Use --radar-api with --kind radar")
+  signal = getattr(args, "signal", None)
+  if signal:
+    event, _, field = signal.partition(".")
+    streams = api(args.starpilot).get("streams", {})
+    require(kind == "dashboard" and event in streams and field in streams[event][1], "Choose an available dashboard signal")
   include = set(args.include)
   require(not include or kind in {"widget", "dashboard", "service", "hook", *TARGETS}, "Choose an extension starter to combine components")
   dest = folder(key)
@@ -143,6 +172,11 @@ def scaffold(args):
         events = ["startup", "tick"]
         ext["service"] = {"events": events, "mode": "parked", "period": 5, "when": switch("service", "Run while parked")}
         files["extension/service.py"] = SERVICE
+        if signal:
+          events[:] = ["startup", event]
+          if event in EVENT_ACCESS:
+            ext["access"].append(EVENT_ACCESS[event])
+          files["extension/service.py"] = signal_service(event, field)
       views = []
       if "home" in include:
         when = switch("home", "Show on home screen")
@@ -173,8 +207,8 @@ def scaffold(args):
   return {"created": str(dest), "files": list(files), "next": "Edit module.json and the generated files, then run test."}
 
 
-def run_catalog(checkout, *flags):
-  result = subprocess.run([sys.executable, "-B", CATALOG, "--starpilot", checkout, *flags], cwd=ROOT,
+def run_catalog(checkout, *flags, draft=None):
+  result = subprocess.run([sys.executable, "-B", CATALOG, "--starpilot", checkout, *flags], cwd=ROOT, input=draft,
                           capture_output=True, timeout=180, check=False)
   require(result.returncode == 0, result.stderr.decode(errors="replace").strip().split("error: ")[-1][-2000:])
   return result
@@ -513,6 +547,8 @@ def preview(args, inline=False):
                      f'<text x="{h}" y="{h*.42}" font-size="{size}">{title}</text>',
                      f'<text x="{h}" y="{h*.83}" font-size="{size}" fill="white">{value}</text></svg>'])
       if body:
+        if inline and device == "Galaxy":
+          height = top
         result[device] = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" font-family="sans-serif">' +
                           '<rect width="100%" height="100%" fill="#090914"/>' + "".join(body) + "</svg>")
     require(result, "No enabled views to preview with these settings")
@@ -635,6 +671,7 @@ def main():
     if cmd == "create":
       p.add_argument("--kind", choices=KINDS, default="widget")
       p.add_argument("--radar-api", type=int, choices=(1, 2), help="Use 2 for startup CAN IDs and sensor status")
+      p.add_argument("--signal", help="Subscribe a dashboard to a field from api, using event.field")
       p.add_argument("--name")
       p.add_argument("--author", default="Developer")
       p.add_argument("--target")

@@ -205,6 +205,7 @@ def system_module(args, temp):
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--check", action="store_true", help="Validate without writing the catalog")
 parser.add_argument("--only", action="append", metavar="ID", help="Check or emit one module and its dependencies. Repeat for more.")
+parser.add_argument("--check-manifest", action="store_true", help="Validate a single edited module.json from stdin without writing it")
 parser.add_argument("--emit", action="store_true", help="Write only the generated catalog to stdout")
 parser.add_argument("--starpilot", type=Path, help="Check against a trusted local StarPilot checkout before writing the catalog")
 parser.add_argument("--draft", action="store_true", help="Create just the System module and leave zerog.json alone")
@@ -213,6 +214,8 @@ parser.add_argument("--from", dest="revision", metavar="REF", help="Feature bran
 parser.add_argument("--platform", action="append", default=[], help="A vehicle to check, repeat for each supported platform")
 parser.add_argument("--dashcam", action="store_true", help="Require Dashcam Mode for the listed vehicles")
 args = parser.parse_args()
+if args.check_manifest and not (args.check and args.starpilot and len(args.only or []) == 1 and not args.emit):
+  parser.error("Use --check-manifest with --starpilot, --check and one --only ID")
 if args.only and not (args.emit or args.check):
   parser.error("Use --only with --emit or --check. Always publish the complete catalog.")
 if args.starpilot:
@@ -263,7 +266,8 @@ def add_module(manifest):
   if files.is_symlink() or manifest.is_symlink() or manifest.parent.is_symlink():
     raise ValueError(f"Symlinks are unsupported in {manifest}")
   try:
-    item = json.loads(manifest.read_text())
+    edited = args.check_manifest and manifest.parent.name == args.only[0]
+    item = json.loads(sys.stdin.buffer.read() if edited else manifest.read_bytes())
   except json.JSONDecodeError as error:
     raise ValueError(f"{manifest.parent.name}/module.json line {error.lineno} column {error.colno}: {error.msg}") from error
   if not isinstance(item, dict) or manifest.parent.name != item.get("id"):
