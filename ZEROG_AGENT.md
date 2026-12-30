@@ -16,6 +16,15 @@ Use [Sad Trombone's manifest](modules/sad-trombone/module.json) as the reference
 
 Use printable text, unique keys and three numeric version components. Keep names and authors within 96 characters, descriptions within 600 and notes within 1200. Bump the version for each published change. A development upload can reuse the version while iterating. Optional `vehicles` is an array of exact detected platform IDs. Omit it for a new port that hasn't registered yet. Optional `pictures` lists relative paths under `files/pictures/` as `["pictures/intrepid.jpg"]` or the theme's `["sticker.png"]`. Use PNG/JPG, at most six previews, 1 MiB and three megapixels per image, 6 MiB total for the catalog.
 
+## Support
+
+A working public support contact is required for a featured Browse submission. For each package, set one or both in `module.json`.
+
+- `discord` is the public username the developer supplied for support. Never infer one from a Git name. Use 2–32 lowercase letters, digits, dots or underscores, without consecutive dots or a leading @.
+- `issues` is a boolean. Set it to `true` only if the developer accepts reports there and the repo’s issue tracker is enabled. Check the signed-out link, especially on forks. Galaxy builds the link from the actual repo.
+
+Run `python3 catalog.py --check --featured --only ID` for each submission. This checks the declaration only. Confirm the contact works and include it with the Share package link in the [review ticket](https://firestar.link/discord). If neither is available, ask the author before submitting. Local testing and direct sharing still work. Regenerate `zerog.json` with `python3 catalog.py`. Contact metadata stays outside the approved manifest. Keep the version for a contact-only edit.
+
 ## Browse categories
 
 - Read `categories` from `python3 zerog.py api` against the target checkout. Set the optional top-level `categories` in `module.json` to a list of up to three unique labels with exact spelling. Choose by what the user gets. Omit the field for automatic classification. Studio provides the same choices in **Manifest → Browse categories**.

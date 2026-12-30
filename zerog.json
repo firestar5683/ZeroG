@@ -421,5 +421,10 @@
     "starboard": [
       "Themes"
     ]
+  },
+  "issues": {
+    "dodge-intrepid": true,
+    "sad-trombone": true,
+    "starboard": true
   }
 }

@@ -56,6 +56,17 @@ When you're ready to publish, **Checks & upload → Build catalog** checks the w
 
 Use the [branch importer](#my-code-is-already-in-a-branch) for an existing System change. Studio won't pick a branch or publish anything for you.
 
+### Where should people report bugs?
+
+**If you want your package featured in Browse, give people a way to reach you.** Open **Studio → Manifest** and pick one or both.
+
+- Enter your public Discord username without the @. In `module.json` the field is `discord`.
+- Turn on Issues in your GitHub or GitLab repo and check **I accept reports in this repo’s Issues**. In `module.json` set `"issues": true`. Forks can have Issues turned off. Check the link while signed out.
+
+Run `python3 catalog.py --check --featured --only ID` with your module ID. This checks the listing. It can’t check that you’re reachable. Run `python3 catalog.py` and commit `module.json` and `zerog.json`. Changing just the contact doesn’t need a version bump.
+
+[Open a ticket](https://firestar.link/discord) with the **Share package** link and the contact you checked. You can still build and share a module directly without listing a contact.
+
 ### Where should my package show up?
 
 Open **Manifest → Browse categories** in Studio and pick up to three. Think about where you'd look for it. If you made a chime, pick **Sounds**, even if you had to write a service to play it.

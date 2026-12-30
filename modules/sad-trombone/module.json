@@ -1,5 +1,6 @@
 {
   "id": "sad-trombone",
+  "issues": true,
   "categories": ["Sounds"],
   "name": "Sad Trombone",
   "version": "1.0.2",

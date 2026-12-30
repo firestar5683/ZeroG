@@ -49,13 +49,13 @@ def assets(folder):
 
 
 def edit_manifest(sdk, item, changes, drive_events=()):
-  fields = {"name", "version", "author", "description", "notes", "testedOn", "vehicles", "categories", "channel", "experimental"}
+  fields = {"name", "version", "author", "discord", "issues", "description", "notes", "testedOn", "vehicles", "categories", "channel", "experimental"}
   sdk.require(isinstance(changes, dict) and changes.keys() <= fields | {"toggles", "service", "views"}, "Unsupported manifest change")
   for key in sorted(changes.keys() & fields):
     value = changes[key]
-    expected = list if key in ("testedOn", "vehicles", "categories") else bool if key == "experimental" else str
+    expected = list if key in ("testedOn", "vehicles", "categories") else bool if key in ("experimental", "issues") else str
     sdk.require(type(value) is expected, "Check " + key)
-    if not value and key in ("testedOn", "vehicles", "categories", "channel", "notes"):
+    if not value and key in ("testedOn", "vehicles", "categories", "channel", "notes", "discord", "issues"):
       item.pop(key, None)
     else:
       item[key] = value

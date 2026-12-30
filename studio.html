@@ -182,6 +182,9 @@ canvas.pose{width:100%;height:auto;border-radius:10px;display:block;margin:8px 0
       <article class="fields">
         <label>Display name<input name="name" required maxlength="96"></label>
         <label>Author<input name="author" required maxlength="96"></label>
+        <small class="span">To be featured in Browse, provide a public Discord username or enable Issues on your repo and check the box below.</small>
+        <label>Discord username (public)<input name="discord" placeholder="Username without @" maxlength="32" pattern="[a-z0-9_.]{2,32}" autocapitalize="none" spellcheck="false"></label>
+        <label class="check"><input type="checkbox" name="issues">I accept reports in this repo’s Issues</label>
         <label class="span">Description<textarea name="description" rows="2" required maxlength="600"></textarea></label>
         <label>Version<input name="version" required placeholder="0.1.0" maxlength="48"></label>
         <label>Channel<select name="channel"><option value="">Automatic</option><option value="stable">Stable</option><option value="beta">Beta</option></select></label>
@@ -598,7 +601,7 @@ function field(obj,key,type="text",options=[]) {
 }
 function changes() {
   const patch={}
-  for(const name of ["name","author","version","description","vehicles","testedOn","channel","notes","experimental"]) {
+  for(const name of ["name","author","discord","issues","version","description","vehicles","testedOn","channel","notes","experimental"]) {
     const input=form.elements.namedItem(name)
     if(!input.dataset.edited)continue
     let value=input.type==="checkbox"?input.checked:input.value.trim()
@@ -625,8 +628,8 @@ function packageCard() {
   for(const event of service?.events||[])if(workspace.eventAccess[event])access.add(workspace.eventAccess[event])
   const versions=v.testedOn?.length?["Tested on "+v.testedOn.join(", ")]:[]
   const channel=v.channel || (v.version.includes("-")?"beta":"stable")
-  $("listing").replaceChildren(el("h2",v.name),el("small",v.author+" · "+v.version),el("p",v.description),
-    chips([...(v.categories||[]),channel,...(v.experimental?["Experimental"]:[]),...versions]))
+  $("listing").replaceChildren(el("h2",v.name),el("small",v.author+" · "+v.version+(v.discord?" · Discord @"+v.discord:"")),el("p",v.description),
+    chips([...(v.categories||[]),...(v.issues?["Project issues"]:[]),channel,...(v.experimental?["Experimental"]:[]),...versions]))
   $("permissions").replaceChildren(access.size?chips([...access]):el("small","No extension permissions"))
 }
 function drawManifest() {

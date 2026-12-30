@@ -204,6 +204,35 @@ class DeveloperTools(unittest.TestCase):
       data = self.run_tool("replay", "ui", "--binding", target, "--events", "events", "--allow-code")
       self.assertEqual(data["results"], [{"stock": {"label": "original"}, "result": {"label": "edited"}, "changed": True}])
 
+  def test_featured_contact_is_not_part_of_the_approved_package(self):
+    import studio
+    import zerog
+
+    path = self.repo / "modules/dashboard/module.json"
+    item = json.loads(path.read_bytes())
+    def catalog():
+      return json.loads(subprocess.check_output([sys.executable, "catalog.py", "--emit"], cwd=self.repo))
+    original = catalog()
+    def featured():
+      return subprocess.run([sys.executable, "catalog.py", "--featured", "--check", "--only", "dashboard"],
+                            cwd=self.repo, capture_output=True, text=True)
+    self.assertIn("Featured packages need", featured().stderr)
+    studio.edit_manifest(zerog, item, {"issues": True})
+    path.write_text(json.dumps(item))
+    self.assertEqual(catalog(), dict(original, issues={"dashboard": True}))
+    self.assertEqual(featured().returncode, 0)
+    studio.edit_manifest(zerog, item, {"issues": False})
+    studio.edit_manifest(zerog, item, {"discord": "dev.name_1"})
+    path.write_text(json.dumps(item))
+    self.assertEqual(catalog(), dict(original, discord={"dashboard": "dev.name_1"}))
+    self.assertEqual(featured().returncode, 0)
+    for bad in ("@someone", "two..dots", "https://invalid", "a", "x" * 33):
+      path.write_text(json.dumps(dict(item, discord=bad)))
+      self.assertIn("Discord", self.run_tool("test", "dashboard", success=False)["results"][0]["error"])
+    studio.edit_manifest(zerog, item, {"discord": ""})
+    path.write_text(json.dumps(item))
+    self.assertEqual(catalog(), original)
+
   def test_categories_are_optional_and_do_not_change_release_pins(self):
     import studio
     import zerog

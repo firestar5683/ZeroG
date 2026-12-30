@@ -1,5 +1,6 @@
 {
   "id": "dodge-intrepid",
+  "issues": true,
   "categories": ["Vehicle Specific"],
   "name": "Dodge Intrepid Port",
   "author": "firestar5683",

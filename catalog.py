@@ -218,6 +218,7 @@ def system_module(args, temp):
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--check", action="store_true", help="Validate without writing the catalog")
 parser.add_argument("--only", action="append", metavar="ID", help="Check or emit one module and its dependencies. Repeat for more.")
+parser.add_argument("--featured", action="store_true", help="Require a support contact for each package submitted to Browse")
 parser.add_argument("--check-manifest", action="store_true", help="Validate a single edited module.json from stdin without writing it")
 parser.add_argument("--emit", action="store_true", help="Write only the generated catalog to stdout")
 parser.add_argument("--starpilot", type=Path, help="Check against a trusted local StarPilot checkout before writing the catalog")
@@ -285,6 +286,12 @@ def add_module(manifest):
     raise ValueError(f"{manifest.parent.name}/module.json line {error.lineno} column {error.colno}: {error.msg}") from error
   if not isinstance(item, dict) or manifest.parent.name != item.get("id"):
     raise ValueError(f"Folder and ID must match for {manifest}")
+  if "discord" in item and not (isinstance(item["discord"], str) and re.fullmatch(r"(?!.*\.\.)[a-z0-9_.]{2,32}", item["discord"])):
+    raise ValueError(f"Use your Discord username without the @ in {manifest}")
+  if type(item.get("issues", False)) is not bool:
+    raise ValueError(f"Set issues to true if your repo accepts bug reports in {manifest}")
+  if args.featured and (not args.only or item["id"] in args.only) and not (item.get("issues") or item.get("discord")):
+    raise ValueError(f"Featured packages need a public Discord username or an enabled issue tracker in {manifest}")
   labels = item.get("categories", [])
   if not (isinstance(labels, list) and len(labels) <= 3 and all(v in CATEGORIES for v in labels) and len(set(labels)) == len(labels)):
     raise ValueError(f"Choose up to three different categories in {manifest} from {', '.join(CATEGORIES)}")
@@ -437,9 +444,9 @@ def collect(manifests, ids):
   index["format"] = max(formats.values(), default=1)
   # Keep discovery metadata outside the pinned package, including on older clients.
   for item in index["modules"]:
-    labels = item.pop("categories", [])
-    if labels:
-      index.setdefault("categories", {})[item["id"]] = labels
+    for field in ("categories", "discord", "issues"):
+      if value := item.pop(field, None):
+        index.setdefault(field, {})[item["id"]] = value
 
 with tempfile.TemporaryDirectory(dir=None if args.emit or args.check else root) as tmp:
   temp = Path(tmp)
