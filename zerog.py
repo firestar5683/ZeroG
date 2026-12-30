@@ -117,6 +117,10 @@ def scaffold(args):
     streams = api(args.starpilot).get("streams", {})
     require(kind == "dashboard" and event in streams and field in streams[event][1], "Choose an available dashboard signal")
   include = set(args.include)
+  head_pose = getattr(args, "head_pose", False)
+  if head_pose:
+    require((kind == "hook" or "hook" in include) and args.target == "road.render", "Use --head-pose with a road.render hook")
+    require(api(args.starpilot)["versions"].get("HeadPose") == 1, "This checkout does not support head pose")
   require(not include or kind in {"widget", "dashboard", "service", "hook", *TARGETS}, "Choose an extension starter to combine components")
   dest = folder(key)
   require(not dest.exists(), f"{dest} already exists")
@@ -167,6 +171,15 @@ def scaffold(args):
         ext["bindings"] = {target: {"handler": "apply", "when": switch("hook", "Enable " + title[:32])}}
         files["extension/hooks.py"] = ("async " + HOOK.replace("return next_call", "return await next_call")
                                        if target.endswith("@async") else HOOK)
+      if head_pose:
+        ext["access"].extend(["display", "head_pose"])
+        files["extension/hooks.py"] = """def apply(next_call, settings, *args, **kwargs):
+  pose = next_call.head_pose
+  _offset = (pose.x, pose.y) if pose is not None else (0.0, 0.0)
+  result = next_call(*args, **kwargs)
+  # Apply _offset to your own layer here. Leave the road view and alerts in place.
+  return result
+"""
       if "service" in include:
         ext["access"].append("python")
         events = ["startup", "tick"]
@@ -373,7 +386,7 @@ def samples(path, binding, service):
   return rows
 
 
-def replay_hook(callback, binding, settings, row):
+def replay_hook(callback, binding, settings, row, geometry=None):
   import asyncio
   import copy
   called = False
@@ -387,11 +400,21 @@ def replay_hook(callback, binding, settings, row):
   async def async_next(*a, **kw):
     return next_call(*a, **kw)
 
+  if geometry:
+    pose = row.get("head_pose")
+    if pose is not None:
+      require(type(pose) is dict and set(pose) == {"x", "y", "pitch", "yaw", "roll"}, "Supply x, y, pitch, yaw, roll or null for head_pose")
+      pose = geometry(**pose)
+      require(pose is not None, "Invalid head pose coordinates or angles")
+    next_call.head_pose = pose
   call = async_next if binding.endswith("@async") else next_call
   result = callback(call, settings, *row.get("args", []), **row.get("kwargs", {}))
   if asyncio.iscoroutine(result):
     result = asyncio.run(result)
-  return {"stock": row["stock"], "result": copy.deepcopy(result), "changed": result != row["stock"]}
+  output = {"stock": row["stock"], "result": copy.deepcopy(result), "changed": result != row["stock"]}
+  if geometry:
+    output["head_pose"] = pose._asdict() if pose else None
+  return output
 
 
 def simulate(args, catalog):
@@ -441,7 +464,10 @@ def simulate(args, catalog):
       if args.binding:
         callback = getattr(ext.code_module(base, item, [item], "hooks"), component["handler"])
     if args.binding:
-      return measured(rows, lambda row: replay_hook(callback, args.binding, settings, row))
+      geometry = None
+      if not direct and args.binding == "road.render" and "head_pose" in spec["access"]:
+        geometry = release_module(args.starpilot, "software.zerog_pose").geometry
+      return measured(rows, lambda row: replay_hook(callback, args.binding, settings, row, geometry))
 
     services = release_module(args.starpilot, "software.zerog_services")
     context = services.Context(base, base, item, [item])
@@ -675,6 +701,7 @@ def main():
       p.add_argument("--name")
       p.add_argument("--author", default="Developer")
       p.add_argument("--target")
+      p.add_argument("--head-pose", action="store_true", help="Read head position and rotation in a road.render hook")
       p.add_argument("--with", dest="include", action="append", default=[], choices=ADDONS, help="Add a component to an extension. Repeat as needed.")
       p.add_argument("--repository")
       p.add_argument("--from", dest="source")

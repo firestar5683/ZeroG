@@ -318,6 +318,22 @@ StarPilot looks for `<repository>/<compiler revision>/manifest.json`. Put your b
 
 Once people have your package, you can update the list in your repo. You don't need to edit ours. Models run code, so tell people who controls that repo and what you're changing.
 
+## How do I follow head movement?
+
+In Studio, choose **New module**, pick **hook**, enter `road.render` and check **Read head position and rotation**. If you use the terminal, replace `ID` with your package ID and run `python3 zerog.py create ID --kind hook --target road.render --head-pose`.
+
+Already have the hook? Add `display` and `head_pose` alongside `python` in `extension.access`. Use the named `road.render` binding. Check for `"HeadPose": 1` in `python3 zerog.py api` on the release you're targeting.
+
+Read `next_call.head_pose` in `files/extension/hooks.py` before you call through. You get a read-only snapshot for this frame.
+
+- `pose.x` and `pose.y` give the face position in the camera image. The center is `(0, 0)`. Right and down are positive. Each edge is half a frame from center.
+- `pose.pitch`, `pose.yaw` and `pose.roll` are angles in radians. There's no distance measurement.
+- If the value is `None`, put your layer back in its normal spot. Don't keep using the last sample. Keep the native alerts in place and call `next_call(*args, **kwargs)` once.
+
+Click **Replay** in Studio. Review your code and click **Run once → View output**. Drag the slider through the sample positions and the frame where tracking drops out. The dot shows the input your code received. You'll still need to check how your layer looks on the comma.
+
+For your own replay file, put one sample on each line. Use `{"stock":null,"head_pose":{"x":0.1,"y":0,"pitch":0,"yaw":0,"roll":0}}` for a face just right of center and `{"stock":null,"head_pose":null}` for lost tracking.
+
 ## Can I add a radar without editing card.py?
 
 Yes. If the car doesn't have an active factory radar, all you need is a decoder. Leave `card.py` alone.

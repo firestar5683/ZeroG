@@ -204,6 +204,33 @@ class DeveloperTools(unittest.TestCase):
       data = self.run_tool("replay", "ui", "--binding", target, "--events", "events", "--allow-code")
       self.assertEqual(data["results"], [{"stock": {"label": "original"}, "result": {"label": "edited"}, "changed": True}])
 
+  def test_head_pose_access_and_replay(self):
+    self.run_tool("create", "wrong", "--kind", "hook", "--target", "home.render", "--head-pose", success=False)
+    self.run_tool("create", "display", "--kind", "hook", "--target", "road.render", "--head-pose")
+    folder = self.repo / "modules/display"
+    spec = json.loads((folder / "module.json").read_bytes())["extension"]
+    self.assertEqual(set(spec["access"]), {"python", "display", "head_pose"})
+    self.assertEqual(self.run_tool("test", "display")["results"][0]["format"], 13)
+    hook = folder / "files/extension/hooks.py"
+    hook.write_text("""def apply(next_call, settings, *args, **kwargs):
+  stock = next_call(*args, **kwargs)
+  return next_call.head_pose.x if next_call.head_pose else stock
+""")
+    rows = self.repo / "rows"
+    rows.write_text('{"stock":0,"head_pose":{"x":0.1,"y":0,"pitch":0,"yaw":0,"roll":0}}\n{"stock":0,"head_pose":null}\n')
+    args = ("replay", "display", "--binding", "road.render", "--events", "rows", "--allow-code")
+    results = self.run_tool(*args)["results"]
+    self.assertEqual([r["result"] for r in results], [0.1, 0])
+    self.assertEqual(results[0]["head_pose"]["x"], 0.1)
+    self.assertIsNone(results[1]["head_pose"])
+    rows.write_text('{"stock":0,"head_pose":{"x":0}}\n')
+    self.run_tool(*args, success=False)
+    old = self.repo / "old/openpilot/starpilot"
+    old.mkdir(parents=True)
+    (old / "zerog_api.json").write_text('{"Extensions":1,"Port":1,"ExternalPort":1}')
+    report = self.run_tool("test", "display", "--against", "old", success=False)
+    self.assertIn("HeadPose API", report["results"][-1]["error"])
+
   def test_replay_cannot_call_original_twice(self):
     self.run_tool("create", "wrapper", "--kind", "starport")
     hook = self.repo / "modules/wrapper/files/extension/hooks.py"

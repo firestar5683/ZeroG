@@ -113,6 +113,8 @@ summary{cursor:pointer;font-weight:550}details[open] summary{margin-bottom:12px}
 @media(max-width:720px){.fields{grid-template-columns:1fr}header{gap:7px;flex-wrap:wrap}header strong{font-size:18px}#loader{display:none}#reload{padding:8px}nav{gap:15px}.signal{padding:15px}.signal .metric{font-size:35px}#modules button:not(.plain){padding:8px}#modules button.plain{margin:0}#manifest .bar .spacer{flex-basis:100%}}
 
 #manifest textarea{resize:vertical}
+.pose-note{font-size:13px;margin:4px 0 10px;color:#b4b0cd}
+canvas.pose{width:100%;height:auto;border-radius:10px;display:block;margin:8px 0}
 #access h3{margin:22px 0 10px}
 #side .chips{margin-top:8px}
 #flow .step small{line-height:1.55}
@@ -208,6 +210,7 @@ summary{cursor:pointer;font-weight:550}details[open] summary{margin-bottom:12px}
 <div id="chooseSignal" hidden><label for="signal">Data source</label><select name="signal" id="signal"></select><p id="signalInfo"></p></div>
 <div class="row" id="addons"></div>
 <input name="target" placeholder="Hook target or short name" aria-label="Hook target">
+<label id="poseOption" hidden><input name="headPose" type="checkbox">Read head position and rotation</label>
 <input name="repository" placeholder="Model repository URL" aria-label="Model repository">
 <input name="platform" placeholder="Vehicle platform ID" aria-label="Vehicle platform">
 <hr><div class="row"><span class="spacer"></span><button type="button" id="cancel">Cancel</button><button class="primary">Create files</button></div>
@@ -300,7 +303,11 @@ function updateForm() {
 function updateTarget() {
   const f=$("create").elements
   f.target.hidden=f.kind.value!=="hook" && !$("addons").querySelector("input[value=hook]:checked")
+  const pose=!f.target.hidden && f.target.value==="road.render" && workspace.api.versions.HeadPose===1
+  $("poseOption").hidden=!pose
+  if(!pose)f.headPose.checked=false
 }
+$("create").elements.target.oninput=updateTarget
 $("kind").onchange=updateForm
 $("addons").onchange=updateTarget
 $("cancel").onclick=()=>$("new").close()
@@ -308,6 +315,7 @@ $("create").onsubmit=async e=>{
   e.preventDefault()
   const form=new FormData(e.target), args=Object.fromEntries(form)
   args.include=form.getAll("include")
+  args.headPose=form.has("headPose")
   args.platform=args.platform?[args.platform]:[]
   if(e.target.elements.target.hidden)args.target=null
   try{
@@ -501,6 +509,10 @@ $("binding").onchange=()=>{
   $("allow").checked=false
   $("run").disabled=true
   $("events").value=$("binding").value?'{"args":[],"stock":null}':(ext.service?.events||[]).map(event=>JSON.stringify({event,data:{}})).join("\n")
+  if($("binding").value==="road.render" && ext.access?.includes("head_pose")){
+    $("events").value=[-0.1,0.1,null].map(x=>JSON.stringify({stock:null,
+      head_pose:x===null?null:{x,y:0,pitch:0,yaw:0,roll:0}})).join("\n")
+  }
   exampleEvents()
 }
 $("allow").onchange=()=>$("run").disabled=!$("allow").checked
@@ -728,6 +740,7 @@ function starter(kind,options={}) {
   f.elements.kind.value=kind
   updateForm()
   for(const [k,v] of Object.entries(options))f.elements[k].value=v
+  updateTarget()
   signalInfo()
   $("new").showModal()
 }
@@ -875,7 +888,34 @@ function trace(data,binding) {
     const key=select.value
     const i=Number(scrub.value), row=series[i], view=ext.views?.find(v=>v.key===key)
     result.replaceChildren()
-    if(binding) {
+    if("head_pose" in row){
+      const pose=row.head_pose, plot=el("canvas")
+      plot.className="pose"
+      plot.width=480
+      plot.height=180
+      plot.setAttribute("aria-label","Head position in sample")
+      const ctx=plot.getContext("2d")
+      ctx.fillStyle="#121324"
+      ctx.fillRect(0,0,480,180)
+      ctx.strokeStyle="#484664"
+      ctx.beginPath()
+      ctx.moveTo(0,90)
+      ctx.lineTo(480,90)
+      ctx.moveTo(240,0)
+      ctx.lineTo(240,180)
+      ctx.stroke()
+      if(pose){
+        ctx.fillStyle="#bcabff"
+        ctx.beginPath()
+        ctx.arc(240+pose.x*460,90+pose.y*160,8,0,Math.PI*2)
+        ctx.fill()
+      }
+      result.append(el("h3",pose?"Head position":"Tracking lost"),plot)
+      if(pose)result.append(el("small",Object.entries(pose).map(([k,v])=>k+" "+v.toFixed(3)).join(" · ")))
+    }
+    if("head_pose" in row && row.stock===null && row.result===null){
+      result.append(el("div",row.head_pose?"Synthetic camera coordinates · angles in radians":"No pose for this frame. Use the default view.","pose-note"))
+    }else if(binding) {
       result.append(el("h2",row.changed?"Changed":"Unchanged"),el("small","Recorded result"),el("pre",JSON.stringify(row.stock)),el("small","Hook output"),el("pre",JSON.stringify(row.result)))
     }else{
       const values=series.map(r=>r.data[key])
@@ -896,7 +936,8 @@ function trace(data,binding) {
       el("small",data.samples+" samples · "+(data.metrics?.cpuMs??"—")+" ms CPU"))
   }
   scrub.max=rows.length-1
-  scrub.value=scrub.max
+  const tracked=rows.findIndex(row=>row.head_pose)
+  scrub.value=tracked<0?scrub.max:tracked
   select.onchange=()=>{
     const current=rows.indexOf(series[Number(scrub.value)])
     series=select.value?rows.filter(r=>Number.isFinite(r.data[select.value])):rows

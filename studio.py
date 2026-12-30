@@ -142,6 +142,7 @@ def dispatch(sdk, args, body):
     sdk.require(kind in sdk.KINDS and kind != "system" and set(include) <= set(sdk.ADDONS), "Choose a supported starter")
     return sdk.scaffold(Namespace(starpilot=checkout, kind=kind, id=key, include=include, name=body.get("name"),
                                   author=body.get("author") or "Developer", target=body.get("target"), repository=body.get("repository"),
+                                  head_pose=body.get("headPose") is True,
                                   signal=body.get("signal"), platform=body.get("platform", []), radar_api=2 if kind == "radar" else None, dashcam=False))
   if action == "save":
     return save(sdk, checkout, key, body)
