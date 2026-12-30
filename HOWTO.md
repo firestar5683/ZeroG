@@ -152,6 +152,46 @@ modules/
       engage.wav
 ```
 
+## Can I play a sound for something else?
+
+Say you want Sad Trombone when you turn on steering, but you want cruise to sound like it always has. Use `aol_engage` in a service. Leave the regular `engage.wav` out of the top level of `files/`.
+
+1. Create a service in Studio. In **Manifest**, set it to **driving**, pick the events you want and save. Keep the generated `extension/service.py`. It gets the events even if you don't play a sound.
+2. Put your WAVs under `files/extension/`. Use short mono, 48 kHz, 16-bit PCM clips. Filenames are up to you.
+3. Open `module.json` in your editor. Keep the service's existing settings and access. Add `audio` to `extension.access` and add `sounds` alongside `service`. Paths start at `files/`. Here's the relevant part of `extension` for two different sounds.
+
+```json
+{
+  "version": 1,
+  "access": ["python", "vehicle", "audio"],
+  "service": {
+    "mode": "driving",
+    "events": ["aol_engage", "longitudinal_engage"]
+  },
+  "sounds": {
+    "aol_engage": "extension/steering.wav",
+    "longitudinal_engage": "extension/cruise.wav"
+  }
+}
+```
+
+| Event | When you'll hear it |
+| --- | --- |
+| `aol_engage`, `aol_disengage` | Steering first becomes active with AOL, then the driver pauses or disarms it. Arming alone and recovery from a temporary steering fault stay quiet. |
+| `longitudinal_engage`, `longitudinal_disengage` | Speed control turns on or off, including a separate longitudinal pause. |
+| `lead_acquired`, `lead_lost` | A lead appears or disappears for two consecutive samples. A radar fault doesn't count as losing the lead. |
+| `lead_departure`, `green_light` | StarPilot shows the corresponding departure alert. Turn on Lead Departing Alert or Green Light Alert for the one you want. |
+| `stop_confirmed` | The planner first reports a stop scene. This can happen before the car stops. |
+| `slc_detected` | The selected speed limit appears or changes. |
+| `slc_confirmation_requested` | SLC asks the driver to accept a limit. |
+| `slc_confirmed` | StarPilot accepts the matching pending limit. A timeout or rejection stays quiet. |
+
+The three SLC callbacks get `data["speedLimitMps"]`. The others get `{}`. If you just want to do something in `handle`, leave out `sounds` and `audio`. The existing `engage`, `disengage`, `onroad`, `offroad` and `action` events still work.
+
+Service clips play separately from StarPilot's built-in sounds. A module plays one clip at a time. A specific event takes priority over a generic one in the same sample. Keep clips short. Events are sampled about four times a second, so a brief transition can be missed. Use the existing alerts for driving decisions.
+
+Run `python3 zerog.py api` and look for `DriveEvents`, `audioEvents` and `driveEvents`. Run `python3 zerog.py test` and regenerate `zerog.json` with the latest `catalog.py`. Only packages that need these new events or depend on them move to format 15. Older clients can still see compatible packages in a mixed catalog.
+
 ## Check it before you push
 
 If you've got StarPilot checked out next to your ZeroG repo, activate StarPilot's Python environment and run this from ZeroG.

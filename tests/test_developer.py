@@ -204,6 +204,37 @@ class DeveloperTools(unittest.TestCase):
       data = self.run_tool("replay", "ui", "--binding", target, "--events", "events", "--allow-code")
       self.assertEqual(data["results"], [{"stock": {"label": "original"}, "result": {"label": "edited"}, "changed": True}])
 
+  def test_named_driving_sounds(self):
+    import studio
+    import wave
+    import zerog
+
+    api = self.run_tool("api")
+    self.assertTrue(set(api["driveEvents"]) <= set(api["audioEvents"]) <= set(api["events"]))
+    self.assertIn("aol_engage", api["driveEvents"])
+    self.run_tool("create", "tones", "--kind", "service")
+    folder = self.repo / "modules/tones"
+    path = folder / "module.json"
+    item = json.loads(path.read_bytes())
+    studio.edit_manifest(zerog, item, {"service": {"events": api["driveEvents"], "mode": "driving"}}, api["driveEvents"])
+    spec = item["extension"]
+    self.assertIn("vehicle", spec["access"])
+    spec["access"].append("audio")
+    spec["sounds"] = {event: "extension/tone.wav" for event in api["driveEvents"]}
+    with wave.open(str(folder / "files/extension/tone.wav"), "wb") as wav:
+      wav.setparams((1, 2, 48000, 0, "NONE", ""))
+      wav.writeframes(bytes(960))
+    path.write_text(json.dumps(item))
+    self.assertEqual(self.run_tool("test", "tones")["results"][0]["format"], 15)
+    old = self.repo / "old/openpilot/starpilot"
+    old.mkdir(parents=True)
+    (old / "zerog_api.json").write_text('{"Extensions":1,"Port":1,"ExternalPort":1}')
+    report = self.run_tool("test", "tones", "--against", "old", success=False)
+    self.assertIn("DriveEvents API", report["results"][-1]["error"])
+    catalog = json.loads(subprocess.check_output([sys.executable, "catalog.py", "--emit"], cwd=self.repo))
+    self.assertEqual([row["id"] for row in catalog["modules"]], ["dashboard"])
+    self.assertEqual(catalog["editions"][0]["format"], 15)
+
   def test_workers_with_a_binding_and_older_release(self):
     self.run_tool("create", "pipeline", "--kind", "controller", "--with", "workers")
     folder = self.repo / "modules/pipeline"

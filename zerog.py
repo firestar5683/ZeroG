@@ -329,6 +329,8 @@ def api(checkout, query=""):
     available = [kind for kind in KINDS if contract.get(needs.get(kind, "Extensions")) == 1]
     result = {"versions": contract, "templates": available, "bindings": bindings}
     if ext:
+      if contract.get("DriveEvents") == 1:
+        result.update(driveEvents=ext.DRIVE_EVENTS, audioEvents=ext.AUDIO_EVENTS)
       result.update(fields=sorted(ext.ROOT_KEYS), access=ext.ACCESS, events=ext.EVENTS, streams=ext.STREAMS, surfaces=ext.SURFACES)
     return result
   require(contract.get("Hooks") == 1, "This release doesn't support runtime hooks")

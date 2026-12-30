@@ -48,7 +48,7 @@ def assets(folder):
   return result
 
 
-def edit_manifest(sdk, item, changes):
+def edit_manifest(sdk, item, changes, drive_events=()):
   fields = {"name", "version", "author", "description", "notes", "testedOn", "vehicles", "channel", "experimental"}
   sdk.require(isinstance(changes, dict) and changes.keys() <= fields | {"toggles", "service", "views"}, "Unsupported manifest change")
   for key in sorted(changes.keys() & fields):
@@ -81,6 +81,8 @@ def edit_manifest(sdk, item, changes):
       events = set(config["events"])
       sdk.require(events & {"message", "can"} == set(service["events"]) & {"message", "can"}, "Keep the message and CAN filters in your editor")
       extra = {sdk.EVENT_ACCESS[name] for name in events if name in sdk.EVENT_ACCESS}
+      if events.intersection(drive_events):
+        extra.add("vehicle")
       ext["access"] = sorted(set(ext["access"]) | extra)
     service.update(config)
   for key, options in changes.get("views", {}).items():
@@ -104,7 +106,7 @@ def save(sdk, checkout, key, body):
   item = read_current()
   # Reject duplicate fields before reserializing a hand-edited file.
   sdk.release_module(checkout, "galaxy.zerog").decode(path.read_bytes())
-  edit_manifest(sdk, item, body["changes"])
+  edit_manifest(sdk, item, body["changes"], sdk.api(checkout).get("driveEvents", ()))
   raw = sdk.dumps(item).encode()
   sdk.require(len(raw) <= 256 * 1024, "Keep module.json under 256 KiB")
   sdk.run_catalog(checkout, "--check", "--check-manifest", "--only=" + key, draft=raw)
