@@ -204,6 +204,24 @@ class DeveloperTools(unittest.TestCase):
       data = self.run_tool("replay", "ui", "--binding", target, "--events", "events", "--allow-code")
       self.assertEqual(data["results"], [{"stock": {"label": "original"}, "result": {"label": "edited"}, "changed": True}])
 
+  def test_workers_with_a_binding_and_older_release(self):
+    self.run_tool("create", "pipeline", "--kind", "controller", "--with", "workers")
+    folder = self.repo / "modules/pipeline"
+    item = json.loads((folder / "module.json").read_bytes())
+    spec = item["extension"]
+    self.assertEqual({w["mode"] for w in spec["workers"].values()}, {"driving", "parked"})
+    self.assertEqual(set(spec["access"]), {"driving", "python", "storage"})
+    self.assertIn("lateral.controller", spec["bindings"])
+    self.assertIn("longitudinal.controller", self.run_tool("api")["bindings"])
+    self.assertEqual(self.run_tool("test", "pipeline")["results"][0]["format"], 14)
+    old = self.repo / "old/openpilot/starpilot"
+    old.mkdir(parents=True)
+    (old / "zerog_api.json").write_text('{"Extensions":1,"Port":1,"ExternalPort":1}')
+    report = self.run_tool("test", "pipeline", "--against", "old", success=False)
+    self.assertIn("Workers API", report["results"][-1]["error"])
+    (folder / "files/extension/worker_capture.py").write_text("def step(): pass")
+    self.assertIn("step(context)", str(self.run_tool("test", "pipeline", success=False)))
+
   def test_head_pose_access_and_replay(self):
     self.run_tool("create", "wrong", "--kind", "hook", "--target", "home.render", "--head-pose", success=False)
     self.run_tool("create", "display", "--kind", "hook", "--target", "road.render", "--head-pose")

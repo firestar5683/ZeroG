@@ -41,7 +41,7 @@ def release_api(checkout, modules):
     port = item.get("port", {})
     hooks = "Hooks2" if port.get("hooks") == 2 else "Hooks"
     radar = "Radar2" if port.get("radar") == 2 else "Radar"
-    needs = {"HeadPose": "head_pose" in port.get("extension", {}).get("access", []),
+    needs = {"Workers": port.get("extension", {}).get("workers"), "HeadPose": "head_pose" in port.get("extension", {}).get("access", []),
              "Studio": studio_features(item), "Extensions": port.get("extension"), hooks: port.get("hooks"),
              "System": port.get("system"), radar: port.get("radar"), "ExternalPort": port,
              "Relationships": item.get("depends") or item.get("conflicts"), "StarBoard": item.get("starboard"),
@@ -304,7 +304,7 @@ def add_module(manifest):
       if (not isinstance(spec, dict) or type(spec.get("version")) is not int or spec["version"] != 1 or
           type(spec.get("access")) is not list):
         raise ValueError(f"Use extension version 1 with declared access in {manifest}")
-      index["format"] = max(13 if "head_pose" in spec["access"] else 10, index["format"])
+      index["format"] = max(14 if spec.get("workers") else 13 if "head_pose" in spec["access"] else 10, index["format"])
     standalone = extension and not (system or port["platforms"] or port["firmware"])
     radar = isinstance(port, dict) and "radar" in port
     hooks = isinstance(port, dict) and "hooks" in port

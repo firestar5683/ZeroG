@@ -31,6 +31,7 @@ Set `ID` to the folder name you want and `AUTHOR` to the name you want people to
 | Something on the comma's Home screen | `widget` | A card you can tap to open a second view |
 | A page in Galaxy | `dashboard` | A chart, a second page, a button and the code behind it |
 | A job that runs in the background | `service` | A parked worker with a timer and an on/off switch |
+| [Separate driving and parked jobs](#can-one-module-run-two-background-processes) | `workers` | Two processes that share the last completed batch |
 | A shared function | `library` | An export other modules can import |
 | A change to one Python function | `hook` | A wrapper for the `--target` you picked |
 | A controller, planner or StarPort change | `controller`, `planner` or `starport` | A wrapper that calls through unchanged until you edit it |
@@ -234,7 +235,7 @@ Use `python3 zerog.py api` to see what the checkout already provides. Stick with
 - **A few CAN IDs.** Add `can` to `extension.access` and `service.events`. Set `service.can` to a list of up to 16 unique `[bus, address]` pairs as integers. Read `data["frames"]`. Each frame includes `bus`, `address`, hex `data` and a monotonic `timestamp` in nanoseconds. You get the latest value sampled for each matching pair. You can't send frames here. Don't count packets or use this for a radar decoder.
 - **Data from another service.** Both packages need `messages` access and the same source. List topic names in `service.publish`. Send a dictionary with `context.emit(topic, fields)`. In the other module add `message` to `service.events` and list `ID/topic` strings under `service.subscribe`. The event dictionary is keyed by those strings. Allow for missed updates, an absent publisher and a restart. Keep the whole outgoing batch under 1 KiB and the combined subscription under 2 KiB.
 
-## Where do the toggles go?## Where do the toggles go?
+## Where do the toggles go?
 
 If you're putting five things in one module, somebody's going to want two of them. Give people a switch for each thing they can use on its own. If two features have to work together, say why.
 
@@ -317,6 +318,58 @@ Use `files/models.json`. Put one field in it called `repository` with the public
 StarPilot looks for `<repository>/<compiler revision>/manifest.json`. Put your builds and list there. Keep the list under 32 KiB and use your own model IDs. [The model loader](https://github.com/StarPilotHQ/StarPilot/blob/testing/openpilot/starpilot/models/zerog_models.py) shows how it picks the compiler revision and checks the list.
 
 Once people have your package, you can update the list in your repo. You don't need to edit ours. Models run code, so tell people who controls that repo and what you're changing.
+
+## Can one module run two background processes?
+
+Yes. If you want to collect something while you drive and work on it after you park, keep both jobs in the same module. On your computer, point `STARPILOT` at your testing checkout and run this from the ZeroG repo. Set `ID` to your module ID.
+
+```sh
+python3 zerog.py create "$ID" --kind controller --with workers
+python3 zerog.py test "$ID"
+```
+
+In Studio, choose **+ New module → controller** and check **workers**. Just need the background jobs? Pick **workers** as the starter.
+
+Open `files/extension/`. Here's what you get.
+
+| File | What it does |
+| --- | --- |
+| `worker_capture.py` | Measures time between samples while driving. Publishes the latest batch of 100 as `samples`. |
+| `worker_process.py` | Reads that batch while parked and publishes the mean interval as `result`. |
+| `hooks.py` | Calls the existing lateral controller factory. You still get the stock controller. |
+
+Each part has its own switch. The starter measures its own timing so you can check the handoff before adding vehicle data. To add the same workers to an existing module, keep its `port` if it has one. Merge these fields into `extension` in `module.json` and copy over the two worker files. Keep any other access your module needs.
+
+```json
+{
+  "version": 1,
+  "access": ["python", "storage"],
+  "workers": {
+    "capture": {"mode": "driving", "intervalMs": 100, "outputs": ["samples"]},
+    "process": {"mode": "parked", "intervalMs": 1000, "outputs": ["result"]}
+  }
+}
+```
+
+- ZeroG calls `def step(context)` in a separate process for each worker. Do a little work and return. Don't put a loop or a sleep in there. Set `when` to the ID of a toggle to make that job optional.
+- `intervalMs` defaults to 1000. You can request 10 through 60000 ms. Missed intervals are skipped. For vehicle data, declare `vehicle` and read a timestamped stream without blocking. Check validity and age. A 10 ms timer doesn't guarantee 100 fresh frames a second. For example, create `messaging.sub_sock("carState", conflate=True)` once, keep it on the context and call `messaging.recv_one_or_none(sock)` each step. Skip the step if there’s no new message.
+- A worker can stop between any two instructions. Save progress as you go. Use `context.state` and `context.save()` for a small checkpoint. Call `context.snapshots.publish("samples", data)` with bytes for a completed batch. The other worker calls `context.snapshots.read("samples")`. It gets the last complete batch or `None`. This is a single file per name. Publishing again replaces it.
+- Each module can declare eight outputs, up to 4 MiB apiece, with one writer each. They're stored separately for each source, module ID and package manifest. Expect a clean start on a new package version. Leave the installed files alone.
+- There's room for six enabled services and workers combined across all modules. Keep each process under 96 MiB peak memory and 10% of one CPU over a ten-second window. A two-second timeout stops unresponsive workers. Split expensive work across parked steps or train on your computer.
+
+### How does my controller get the result?
+
+Read it once at startup. Replace `ID` below with your module ID. For the starter, `result` is JSON with `meanIntervalMs`. If you change the parked worker to publish model weights, check the format, dimensions, vehicle, age and finite values before using them. Keep the original controller available if any check fails.
+
+```python
+from openpilot.starpilot.zerog import module_snapshot
+
+raw = module_snapshot("ID", "result")
+```
+
+Pass `source=` to disambiguate two installs with the same ID. Missing, disabled, ambiguous or damaged snapshots return `None`. Keep disk reads and training out of the control loop. Start by comparing your predictions against the stock output in replay without sending commands.
+
+Use `lateral.controller` to wrap the factory and `longitudinal.controller` to wrap `LongControl.update`. They have different arguments. Give each its own handler in `hooks.py` and declare `driving`. Both can live in the same package. If you need a new class in `controls/lib/` and changes in your car's `carcontroller.py`, [include the port](#what-if-i-changed-a-file-all-the-cars-use) in that package too.
 
 ## How do I follow head movement?
 
@@ -432,7 +485,7 @@ These shared files can go in an experimental port.
 
 - `openpilot/selfdrive/car/card.py`
 - `openpilot/selfdrive/controls/controlsd.py` and `openpilot/selfdrive/controls/plannerd.py`
-- Existing Python files directly in `openpilot/selfdrive/controls/lib/` with lowercase names starting with a letter
+- New or existing Python files directly in `openpilot/selfdrive/controls/lib/`. Start the filename with a lowercase letter and use lowercase letters, numbers and underscores. Only pin files you're replacing.
 - `openpilot/selfdrive/selfdrived/selfdrived.py`
 
 **These files load for every car while the port is active.** Listing the cars you support doesn't limit where the code runs. Check the platform in your code and leave everything else alone. Try another car in replay before you ship it. Keep the normal `main()` entry point for each process.

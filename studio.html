@@ -283,9 +283,10 @@ async function load(key) {
 function updateForm() {
   const f=$("create").elements, k=f.kind.value
   $("addons").replaceChildren()
-  if(["widget","service","dashboard","hook","controller","planner","starport"].includes(k)) {
+  if(["widget","service","workers","dashboard","hook","controller","planner","starport"].includes(k)) {
     const base={widget:"home",controller:"hook",planner:"hook",starport:"hook"}[k] || k
     for(const part of workspace.addons) {
+      if(part==="workers" && workspace.api.versions.Workers!==1)continue
       if(part===base || (k==="dashboard" && part==="service"))continue
       const input=el("input"), label=el("label",part)
       input.type="checkbox";input.name="include";input.value=part
@@ -791,6 +792,10 @@ function connections() {
     node.append(el("i",String(flow.childElementCount+1)),description)
     flow.append(node)
   }
+  for(const [name,worker] of Object.entries(ext.workers||{})){
+    const outputs=worker.outputs?.length?" · writes "+worker.outputs.join(", "):""
+    step("worker_"+name+".py",worker.mode+" · "+(worker.intervalMs??1000)+" ms"+outputs)
+  }
   if(ext.service){
     for(const event of ext.service.events){
       const stream=workspace.api.streams?.[event]
@@ -809,7 +814,7 @@ function connections() {
   if(item.requires)step("Source changes",Object.keys(item.requires).length+" pinned files")
   if(!flow.childElementCount)step("Module files",files.paths.length+" files")
   $("code").replaceChildren()
-  for(const path of ["extension/service.py","extension/hooks.py","hooks.py"])
+  for(const path of ["extension/service.py","extension/hooks.py","hooks.py",...Object.keys(ext.workers||{}).map(name=>"extension/worker_"+name+".py")])
     if(files[path])$("code").append(extra("Review "+path,el("pre",files[path])))
   $("trace").hidden=!$("binding").length
   $("trace").replaceChildren()

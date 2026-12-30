@@ -36,7 +36,7 @@ def assets(folder):
       break
     if file.stat().st_size > 1024 * 1024:
       continue
-    if path in ("extension/service.py", "extension/hooks.py", "hooks.py"):
+    if path in ("extension/service.py", "extension/hooks.py", "hooks.py") or re.fullmatch(r"extension/worker_[a-z][a-z0-9_]*[.]py", path):
       result[path] = file.read_text(errors="replace")
     if path.startswith("pictures/") and file.suffix.lower() in (".jpg", ".jpeg", ".png") and "image" not in result:
       mime = "png" if file.suffix.lower() == ".png" else "jpeg"

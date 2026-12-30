@@ -19,8 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 MODULE_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}")
 CATALOG = ROOT / "catalog.py"
-KINDS = ("widget", "dashboard", "service", "library", "hook", "controller", "planner", "starport", "theme", "models", "radar", "system")
-ADDONS = ("home", "road", "dashboard", "service", "hook")
+KINDS = ("widget", "dashboard", "service", "workers", "library", "hook", "controller", "planner", "starport", "theme", "models", "radar", "system")
+ADDONS = ("home", "road", "dashboard", "service", "workers", "hook")
 TARGETS = {"controller": "lateral.controller", "planner": "planner.longitudinal", "starport": "starport.distance"}
 SERVICE = '''def handle(event, data, context):
   if event == "action":
@@ -121,7 +121,9 @@ def scaffold(args):
   if head_pose:
     require((kind == "hook" or "hook" in include) and args.target == "road.render", "Use --head-pose with a road.render hook")
     require(api(args.starpilot)["versions"].get("HeadPose") == 1, "This checkout does not support head pose")
-  require(not include or kind in {"widget", "dashboard", "service", "hook", *TARGETS}, "Choose an extension starter to combine components")
+  if "workers" in include or kind == "workers":
+    require(api(args.starpilot)["versions"].get("Workers") == 1, "This checkout does not support background workers")
+  require(not include or kind in {"widget", "dashboard", "service", "workers", "hook", *TARGETS}, "Choose an extension starter to combine components")
   dest = folder(key)
   require(not dest.exists(), f"{dest} already exists")
   if kind == "system":
@@ -179,6 +181,38 @@ def scaffold(args):
   result = next_call(*args, **kwargs)
   # Apply _offset to your own layer here. Leave the road view and alerts in place.
   return result
+"""
+      if "workers" in include:
+        ext["access"].extend(["python", "storage"])
+        ext["workers"] = {
+          "capture": {"mode": "driving", "when": switch("capture", "Collect samples"), "intervalMs": 100, "outputs": ["samples"]},
+          "process": {"mode": "parked", "when": switch("process", "Process while parked"), "intervalMs": 1000, "outputs": ["result"]},
+        }
+        files["extension/worker_capture.py"] = """import json
+import time
+
+
+def step(context):
+  now = time.monotonic()
+  if hasattr(context, "previous"):
+    samples = context.state.setdefault("samples", [])
+    samples.append(round((now - context.previous) * 1000, 2))
+    del samples[:-100]
+    if len(samples) == 100:
+      context.snapshots.publish("samples", json.dumps(samples).encode())
+      samples.clear()
+  context.previous = now
+"""
+        files["extension/worker_process.py"] = """import json
+
+
+def step(context):
+  raw = context.snapshots.read("samples")
+  if raw and raw != getattr(context, "processed", None):
+    samples = json.loads(raw)
+    result = {"meanIntervalMs": sum(samples) / len(samples)}
+    context.snapshots.publish("result", json.dumps(result).encode())
+    context.processed = raw
 """
       if "service" in include:
         ext["access"].append("python")
@@ -291,7 +325,7 @@ def api(checkout, query=""):
   ext = release_module(checkout, "software.zerog_extensions") if contract.get("Extensions") == 1 else None
   bindings = ext.BINDINGS if ext else {}
   if not query:
-    needs = {"theme": "StarBoard", "models": "Models", "radar": "Radar", "system": "System"}
+    needs = {"workers": "Workers", "theme": "StarBoard", "models": "Models", "radar": "Radar", "system": "System"}
     available = [kind for kind in KINDS if contract.get(needs.get(kind, "Extensions")) == 1]
     result = {"versions": contract, "templates": available, "bindings": bindings}
     if ext:
