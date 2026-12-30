@@ -18,12 +18,13 @@ Use printable text, unique keys and three numeric version components. Keep names
 
 ## Support
 
-A working public support contact is required for a featured Browse submission. For each package, set one or both in `module.json`.
+For featured Browse submissions, use the public GitHub or GitLab issue tracker by default. Galaxy derives the link from the source repo. If Issues works, no personal contact or manifest change is required. Do not add an `issues` flag. A legacy flag alone does not pass review.
 
-- `discord` is the public username the developer supplied for support. Never infer one from a Git name. Use 2–32 lowercase letters, digits, dots or underscores, without consecutive dots or a leading @.
-- `issues` is a boolean. Set it to `true` only if the developer accepts reports there and the repo’s issue tracker is enabled. Check the signed-out link, especially on forks. Galaxy builds the link from the actual repo.
-
-Run `python3 catalog.py --check --featured --only ID` for each submission. This checks the declaration only. Confirm the contact works and include it with the Share package link in the [review ticket](https://firestar.link/discord). If neither is available, ask the author before submitting. Local testing and direct sharing still work. Regenerate `zerog.json` with `python3 catalog.py`. Contact metadata stays outside the approved manifest. Keep the version for a contact-only edit.
+1. Confirm the target repo and branch, especially on forks. Run `python3 catalog.py --check --featured --only ID` from the package repo for each submission. It checks `origin` unless you pass `--repo` followed by the public repo’s HTTPS URL. Never include credentials. The normal build and local checks work offline.
+2. Open the target repo’s Issues page signed out and check that it accepts reports. If Issues is unavailable, have the author enable it or supply a public Discord username. A failed network check alone does not mean Issues is disabled.
+3. Only set `discord` in `module.json` if the author gives you a username for public support. Use 2–32 lowercase letters, digits, dots or underscores, without consecutive dots or a leading @. Never infer one from a Git name. With a Discord fallback the checker validates its format and skips the tracker lookup. Confirm the contact works before submitting.
+4. After a contact edit, regenerate `zerog.json` with `python3 catalog.py`. Contact metadata stays outside the approved manifest. Keep the version for a contact-only edit. For repo settings alone, refresh the source in Galaxy.
+5. Check **ZeroG → Installed → Report a problem** on the target package. Prepare the **Share package** link, what changed and what you tested for the [review ticket](https://firestar.link/discord). Get permission before posting. Never post private logs or credentials.
 
 ## Browse categories
 

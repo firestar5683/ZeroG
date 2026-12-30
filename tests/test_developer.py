@@ -204,6 +204,40 @@ class DeveloperTools(unittest.TestCase):
       data = self.run_tool("replay", "ui", "--binding", target, "--events", "events", "--allow-code")
       self.assertEqual(data["results"], [{"stock": {"label": "original"}, "result": {"label": "edited"}, "changed": True}])
 
+  def test_featured_checks_the_host_once_and_ignores_legacy_claims(self):
+    import contextlib
+    import io
+    import runpy
+    from unittest.mock import patch
+
+    def check(url, metadata, *, ok, status=200):
+      argv = ["catalog.py", "--check", "--featured", "--repo", url]
+      error = io.StringIO()
+      with patch.object(sys, "argv", argv), patch("http.client.HTTPSConnection") as client, contextlib.redirect_stderr(error):
+        response = client.return_value.getresponse.return_value
+        response.status = status
+        response.read.return_value = json.dumps(metadata).encode()
+        with self.assertRaises(SystemExit) as caught:
+          runpy.run_path(str(self.repo / "catalog.py"))
+        self.assertEqual(caught.exception.code == 0, ok, error.getvalue())
+      return client
+
+    github = "https://github.com/owner/modules"
+    client = check(github, {"has_issues": True}, ok=True)
+    client.assert_called_once_with("api.github.com", timeout=8)
+    client.return_value.request.assert_called_once_with("GET", "/repos/owner/modules", headers={"User-Agent": "ZeroG-Featured-Check"})
+    gitlab = "git@gitlab.com:group/team/modules.git"
+    client = check(gitlab, [], ok=True)
+    self.assertEqual(client.return_value.request.call_args.args[1], "/api/v4/projects/group%2Fteam%2Fmodules/issues?per_page=1")
+    check(gitlab, {}, status=403, ok=False)
+    check(github, {"has_issues": True, "archived": True}, ok=False)
+    check(github, {}, status=302, ok=False)
+    check("https://token@github.com/owner/modules", {}, ok=False).assert_not_called()
+    check("https://other.invalid/owner/modules", {}, ok=False).assert_not_called()
+    path = self.repo / "modules/dashboard/module.json"
+    path.write_text(json.dumps(dict(json.loads(path.read_bytes()), issues=True)))
+    check(github, {"has_issues": False}, ok=False)
+
   def test_featured_contact_is_not_part_of_the_approved_package(self):
     import studio
     import zerog
@@ -216,11 +250,9 @@ class DeveloperTools(unittest.TestCase):
     def featured():
       return subprocess.run([sys.executable, "catalog.py", "--featured", "--check", "--only", "dashboard"],
                             cwd=self.repo, capture_output=True, text=True)
-    self.assertIn("Featured packages need", featured().stderr)
     studio.edit_manifest(zerog, item, {"issues": True})
     path.write_text(json.dumps(item))
     self.assertEqual(catalog(), dict(original, issues={"dashboard": True}))
-    self.assertEqual(featured().returncode, 0)
     studio.edit_manifest(zerog, item, {"issues": False})
     studio.edit_manifest(zerog, item, {"discord": "dev.name_1"})
     path.write_text(json.dumps(item))

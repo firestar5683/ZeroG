@@ -215,10 +215,47 @@ def system_module(args, temp):
   return draft
 
 
+def check_featured(repo):
+  # Only the explicit submission check goes online. Never send Git credentials or follow redirects.
+  from http.client import HTTPSConnection, HTTPException
+  from urllib.parse import quote
+  if not repo:
+    remote = subprocess.run(["git", "--no-optional-locks", "-c", "gc.auto=0", "-c", "maintenance.auto=false",
+                             "config", "--local", "--get", "remote.origin.url"], cwd=root, text=True, capture_output=True)
+    repo = remote.stdout.strip()
+  match = re.fullmatch(r"(?:(?:https://|ssh://git@)(github|gitlab)\.com/|git@(github|gitlab)\.com:)(.+)", repo)
+  if not match:
+    raise ValueError("Use a public GitHub or GitLab origin or pass --repo with its HTTPS URL, without credentials.")
+  github = (match[1] or match[2]) == "github"
+  project = match[3].rstrip("/").removesuffix(".git")
+  parts = project.split("/")
+  if not 2 <= len(parts) <= (2 if github else 6) or not all(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}", p) for p in parts):
+    raise ValueError("Use the repository URL without credentials, branch or file path.")
+  connection = HTTPSConnection("api.github.com" if github else "gitlab.com", timeout=8)
+  try:
+    path = "/repos/" + project if github else "/api/v4/projects/" + quote(project, safe="") + "/issues?per_page=1"
+    connection.request("GET", path, headers={"User-Agent": "ZeroG-Featured-Check"})
+    response = connection.getresponse()
+    if response.status != 200:
+      raise ValueError(f"Could not check the public repo (HTTP {response.status}). Check the URL or retry later.")
+    info = json.loads(response.read(131072))
+  except (OSError, HTTPException, json.JSONDecodeError) as exc:
+    raise ValueError("Could not verify the issue tracker. Check the connection and retry.") from exc
+  finally:
+    connection.close()
+  if github:
+    enabled = isinstance(info, dict) and info.get("has_issues") is True and not (info.get("archived") or info.get("disabled"))
+  else:
+    enabled = isinstance(info, list)
+  if not enabled:
+    raise ValueError("Enable public Issues in your repo or supply a public Discord username for each featured package.")
+
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--check", action="store_true", help="Validate without writing the catalog")
 parser.add_argument("--only", action="append", metavar="ID", help="Check or emit one module and its dependencies. Repeat for more.")
-parser.add_argument("--featured", action="store_true", help="Require a support contact for each package submitted to Browse")
+parser.add_argument("--featured", action="store_true", help="Check the repo’s public issue tracker for submissions without a Discord username")
+parser.add_argument("--repo", help="Public GitHub or GitLab repo URL for --featured (defaults to the local origin)")
 parser.add_argument("--check-manifest", action="store_true", help="Validate a single edited module.json from stdin without writing it")
 parser.add_argument("--emit", action="store_true", help="Write only the generated catalog to stdout")
 parser.add_argument("--starpilot", type=Path, help="Check against a trusted local StarPilot checkout before writing the catalog")
@@ -228,6 +265,8 @@ parser.add_argument("--from", dest="revision", metavar="REF", help="Feature bran
 parser.add_argument("--platform", action="append", default=[], help="A vehicle to check, repeat for each supported platform")
 parser.add_argument("--dashcam", action="store_true", help="Require Dashcam Mode for the listed vehicles")
 args = parser.parse_args()
+if args.repo and not args.featured:
+  parser.error("Use --repo with --featured")
 if args.check_manifest and not (args.check and args.starpilot and len(args.only or []) == 1 and not args.emit):
   parser.error("Use --check-manifest with --starpilot, --check and one --only ID")
 if args.only and not (args.emit or args.check):
@@ -290,8 +329,6 @@ def add_module(manifest):
     raise ValueError(f"Use your Discord username without the @ in {manifest}")
   if type(item.get("issues", False)) is not bool:
     raise ValueError(f"Set issues to true if your repo accepts bug reports in {manifest}")
-  if args.featured and (not args.only or item["id"] in args.only) and not (item.get("issues") or item.get("discord")):
-    raise ValueError(f"Featured packages need a public Discord username or an enabled issue tracker in {manifest}")
   labels = item.get("categories", [])
   if not (isinstance(labels, list) and len(labels) <= 3 and all(v in CATEGORIES for v in labels) and len(set(labels)) == len(labels)):
     raise ValueError(f"Choose up to three different categories in {manifest} from {', '.join(CATEGORIES)}")
@@ -457,6 +494,10 @@ with tempfile.TemporaryDirectory(dir=None if args.emit or args.check else root) 
       draft = system_module(args, temp)
       manifests.append(draft / "module.json")
     collect(manifests, [args.system] if args.draft else args.only)
+    if args.featured:
+      submitted = args.only or [item["id"] for item in index["modules"]]
+      if any(key not in index.get("discord", {}) for key in submitted):
+        check_featured(args.repo)
     raw = (json.dumps(editions(), indent=2, ensure_ascii=False) + "\n").encode()
     if not 1 <= len(index["modules"]) <= 64 or len(raw) > 256 * 1024:
       parser.error("Keep the catalog between 1 and 64 modules and at most 256 KiB")

@@ -58,14 +58,21 @@ Use the [branch importer](#my-code-is-already-in-a-branch) for an existing Syste
 
 ### Where should people report bugs?
 
-**If you want your package featured in Browse, give people a way to reach you.** Open **Studio → Manifest** and pick one or both.
+Turn on **Issues** in your GitHub or GitLab repo. That’s it. When someone taps **Report a problem** in **Galaxy → ZeroG → Installed**, they’ll see your issue tracker. They can check for an existing report before opening another one. You don’t need to publish a Discord username or add anything to your manifest.
 
-- Enter your public Discord username without the @. In `module.json` the field is `discord`.
-- Turn on Issues in your GitHub or GitLab repo and check **I accept reports in this repo’s Issues**. In `module.json` set `"issues": true`. Forks can have Issues turned off. Check the link while signed out.
+If you forked the example repo, check your own fork. Make sure the Issues page opens while you’re signed out.
 
-Run `python3 catalog.py --check --featured --only ID` with your module ID. This checks the listing. It can’t check that you’re reachable. Run `python3 catalog.py` and commit `module.json` and `zerog.json`. Changing just the contact doesn’t need a version bump.
+Want your package featured in Browse? Run this from your package repo, replacing `ID` with your module ID.
 
-[Open a ticket](https://firestar.link/discord) with the **Share package** link and the contact you checked. You can still build and share a module directly without listing a contact.
+```sh
+python3 catalog.py --check --featured --only ID
+```
+
+This checks the public tracker on `origin`. If you publish somewhere else, add `--repo` followed by the repo’s HTTPS URL. If you don’t use Issues, enter your public Discord username without the @ in **Studio → Manifest** or set `discord` in `module.json`. The checker accepts that instead. Only share a handle you want everyone to see.
+
+If you changed the manifest, run `python3 catalog.py` and commit both files. A contact change alone doesn’t need a version bump. If you just turned on Issues, refresh the source in Galaxy.
+
+[Open a ticket](https://firestar.link/discord) and paste your **Share package** link. We’ll check that people can reach you before we feature it. You can still build and share a module directly without a public contact.
 
 ### Where should my package show up?
 
