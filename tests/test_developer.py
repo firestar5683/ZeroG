@@ -204,6 +204,30 @@ class DeveloperTools(unittest.TestCase):
       data = self.run_tool("replay", "ui", "--binding", target, "--events", "events", "--allow-code")
       self.assertEqual(data["results"], [{"stock": {"label": "original"}, "result": {"label": "edited"}, "changed": True}])
 
+  def test_categories_are_optional_and_do_not_change_release_pins(self):
+    import studio
+    import zerog
+
+    choices = self.run_tool("api")["categories"]
+    self.assertIn("Vehicle Specific", choices)
+    path = self.repo / "modules/dashboard/module.json"
+    item = json.loads(path.read_bytes())
+    original = json.loads(subprocess.check_output([sys.executable, "catalog.py", "--emit"], cwd=self.repo))
+    self.assertNotIn("categories", original)
+    for index in range(0, len(choices), 3):
+      labels = choices[index:index + 3]
+      studio.edit_manifest(zerog, item, {"categories": labels})
+      path.write_text(json.dumps(item))
+      result = json.loads(subprocess.check_output([sys.executable, "catalog.py", "--emit"], cwd=self.repo))
+      self.assertEqual(result.pop("categories"), {"dashboard": labels})
+      self.assertEqual(result, original)
+    for bad in ["Themes", ["Unknown"], ["Sounds", "Sounds"], choices[:4], [None]]:
+      path.write_text(json.dumps(dict(item, categories=bad)))
+      failed = self.run_tool("test", "dashboard", success=False)
+      self.assertIn("categories", failed["results"][0]["error"])
+    studio.edit_manifest(zerog, item, {"categories": []})
+    self.assertNotIn("categories", item)
+
   def test_named_driving_sounds(self):
     import studio
     import wave
@@ -217,6 +241,7 @@ class DeveloperTools(unittest.TestCase):
     path = folder / "module.json"
     item = json.loads(path.read_bytes())
     studio.edit_manifest(zerog, item, {"service": {"events": api["driveEvents"], "mode": "driving"}}, api["driveEvents"])
+    item["categories"] = ["Sounds"]
     spec = item["extension"]
     self.assertIn("vehicle", spec["access"])
     spec["access"].append("audio")
@@ -234,6 +259,7 @@ class DeveloperTools(unittest.TestCase):
     catalog = json.loads(subprocess.check_output([sys.executable, "catalog.py", "--emit"], cwd=self.repo))
     self.assertEqual([row["id"] for row in catalog["modules"]], ["dashboard"])
     self.assertEqual(catalog["editions"][0]["format"], 15)
+    self.assertEqual(catalog["categories"], {"tones": ["Sounds"]})
 
   def test_workers_with_a_binding_and_older_release(self):
     self.run_tool("create", "pipeline", "--kind", "controller", "--with", "workers")

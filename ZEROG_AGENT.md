@@ -16,6 +16,12 @@ Use [Sad Trombone's manifest](modules/sad-trombone/module.json) as the reference
 
 Use printable text, unique keys and three numeric version components. Keep names and authors within 96 characters, descriptions within 600 and notes within 1200. Bump the version for each published change. A development upload can reuse the version while iterating. Optional `vehicles` is an array of exact detected platform IDs. Omit it for a new port that hasn't registered yet. Optional `pictures` lists relative paths under `files/pictures/` as `["pictures/intrepid.jpg"]` or the theme's `["sticker.png"]`. Use PNG/JPG, at most six previews, 1 MiB and three megapixels per image, 6 MiB total for the catalog.
 
+## Browse categories
+
+- Read `categories` from `python3 zerog.py api` against the target checkout. Set the optional top-level `categories` in `module.json` to a list of up to three unique labels with exact spelling. Choose by what the user gets. Omit the field for automatic classification. Studio provides the same choices in **Manifest → Browse categories**.
+- Use `Vehicle Specific` for features and full ports intended for particular cars. Preserve actual `vehicles` restrictions, platform declarations, permissions and compatibility checks independently of discovery labels.
+- Regenerate `zerog.json` with the current `catalog.py`. It writes the per-ID category map separately from the approved manifests. For a category-only edit keep the version, verify that the generated package entries are unchanged and refresh the source to check Browse. Changes to the installed contents still require a release.
+
 ## Release channels and links
 
 - Each source is keyed by host, project and branch. Publish one version per ID per branch. Keep stable releases on the regular branch and use a separate `beta` branch for simultaneous versions. Never push or create a branch without authorization.

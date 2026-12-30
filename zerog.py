@@ -328,6 +328,8 @@ def api(checkout, query=""):
     needs = {"workers": "Workers", "theme": "StarBoard", "models": "Models", "radar": "Radar", "system": "System"}
     available = [kind for kind in KINDS if contract.get(needs.get(kind, "Extensions")) == 1]
     result = {"versions": contract, "templates": available, "bindings": bindings}
+    if (path.parent / "software/zerog_plan.py").is_file():
+      result["categories"] = getattr(release_module(checkout, "software.zerog_plan"), "CATEGORIES", ())
     if ext:
       if contract.get("DriveEvents") == 1:
         result.update(driveEvents=ext.DRIVE_EVENTS, audioEvents=ext.AUDIO_EVENTS)

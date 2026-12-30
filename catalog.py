@@ -9,6 +9,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+CATEGORIES = ("Themes", "Sounds", "Widgets", "Vehicle Specific", "Driving", "Models", "Navigation", "Hardware",
+              "Connectivity", "Utilities", "System", "Developer Tools")
+
 
 def tools(checkout):
   sys.path.insert(0, str(checkout))
@@ -282,6 +285,9 @@ def add_module(manifest):
     raise ValueError(f"{manifest.parent.name}/module.json line {error.lineno} column {error.colno}: {error.msg}") from error
   if not isinstance(item, dict) or manifest.parent.name != item.get("id"):
     raise ValueError(f"Folder and ID must match for {manifest}")
+  labels = item.get("categories", [])
+  if not (isinstance(labels, list) and len(labels) <= 3 and all(v in CATEGORIES for v in labels) and len(set(labels)) == len(labels)):
+    raise ValueError(f"Choose up to three different categories in {manifest} from {', '.join(CATEGORIES)}")
   tested = item.get("testedOn", [])
   if (type(tested) is not list or len(tested) > 32 or
       not all(isinstance(v, str) and len(v) <= 24 and re.fullmatch(r"[1-9][0-9]*[.][0-9]+[.][0-9]+", v) for v in tested) or
@@ -429,6 +435,11 @@ def collect(manifests, ids):
       pending.extend(dependencies)
   index["modules"].sort(key=lambda item: item["id"])
   index["format"] = max(formats.values(), default=1)
+  # Keep discovery metadata outside the pinned package, including on older clients.
+  for item in index["modules"]:
+    labels = item.pop("categories", [])
+    if labels:
+      index.setdefault("categories", {})[item["id"]] = labels
 
 with tempfile.TemporaryDirectory(dir=None if args.emit or args.check else root) as tmp:
   temp = Path(tmp)

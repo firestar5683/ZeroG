@@ -56,6 +56,22 @@ When you're ready to publish, **Checks & upload → Build catalog** checks the w
 
 Use the [branch importer](#my-code-is-already-in-a-branch) for an existing System change. Studio won't pick a branch or publish anything for you.
 
+### Where should my package show up?
+
+Open **Manifest → Browse categories** in Studio and pick up to three. Think about where you'd look for it. If you made a chime, pick **Sounds**, even if you had to write a service to play it.
+
+**Vehicle Specific** covers anything meant for a particular car. You can use it for a single feature or a whole port. Set `vehicles` separately if the package should only install on certain cars.
+
+Editing `module.json` yourself? Put `categories` next to `name`. For a sound that's only useful on certain cars, the line would look like this.
+
+```json
+"categories": ["Sounds", "Vehicle Specific"]
+```
+
+Pick from **Themes**, **Sounds**, **Widgets**, **Vehicle Specific**, **Driving**, **Models**, **Navigation**, **Hardware**, **Connectivity**, **Utilities**, **System** and **Developer Tools**. Leave it out and Galaxy will use the package contents to pick for you.
+
+Use the latest `catalog.py`. Run `python3 catalog.py` and commit `zerog.json` along with `module.json`. If all you changed was the categories, keep the same version. The new labels show up after a source refresh. Older clients can still install the package.
+
 ### Where do I hook in?
 
 Run `python3 zerog.py api` to see what the checkout supports. Try `python3 zerog.py api --search starport` to see matching functions, arguments and line numbers. You can use the short name if there is one. You can also use the full Python target.

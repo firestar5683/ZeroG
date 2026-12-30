@@ -190,6 +190,11 @@ canvas.pose{width:100%;height:auto;border-radius:10px;display:block;margin:8px 0
         <label class="span">Release notes<textarea name="notes" rows="2" maxlength="1200" placeholder="What changed?"></textarea></label>
         <label class="span check"><input type="checkbox" name="experimental">Mark as experimental</label>
       </article>
+      <article id="categoryFields" hidden>
+        <h2>Browse categories</h2>
+        <small>Pick up to three. Leave them blank to let ZeroG choose.</small>
+        <div id="categories" class="tags" role="group" aria-label="Browse categories"></div>
+      </article>
       <article id="serviceFields"></article>
       <article id="viewFields"></article>
       <article id="switches"></article>
@@ -602,6 +607,7 @@ function changes() {
     if(list)value=value.split(",").map(v=>v.trim()).filter(Boolean)
     if(JSON.stringify(value)!==JSON.stringify(item[name]??(list?[]:input.type==="checkbox"?false:"")))patch[name]=value
   }
+  if(draft.categories && JSON.stringify(draft.categories)!==JSON.stringify(item.categories||[]))patch.categories=draft.categories
   if(draft.service && JSON.stringify(draft.service)!==draft.originalService)patch.service=draft.service
   const toggles=draft.toggles.filter(t=>!item.settings.some(s=>s.id===t.id && s.label===t.label && s.default===t.default))
   if(toggles.length)patch.toggles=toggles
@@ -620,7 +626,7 @@ function packageCard() {
   const versions=v.testedOn?.length?["Tested on "+v.testedOn.join(", ")]:[]
   const channel=v.channel || (v.version.includes("-")?"beta":"stable")
   $("listing").replaceChildren(el("h2",v.name),el("small",v.author+" · "+v.version),el("p",v.description),
-    chips([channel,...(v.experimental?["Experimental"]:[]),...versions]))
+    chips([...(v.categories||[]),channel,...(v.experimental?["Experimental"]:[]),...versions]))
   $("permissions").replaceChildren(access.size?chips([...access]):el("small","No extension permissions"))
 }
 function drawManifest() {
@@ -638,6 +644,27 @@ function drawManifest() {
   $("paths").replaceChildren(...files.paths.map(p=>el("small",p)))
   const service=ext.service
   draft={views:structuredClone(ext.views||[]),toggles:item.settings.filter(s=>s.type==="toggle").map(({id,label,default:d})=>({id,label,default:d}))}
+  const categories=$("categories")
+  categories.replaceChildren()
+  $("categoryFields").hidden=!workspace.api.categories?.length
+  if(workspace.api.categories?.length) {
+    draft.categories=[...(item.categories||[])]
+    function limitCategories() {
+      for(const input of categories.querySelectorAll("input"))input.disabled=!input.checked && draft.categories.length>=3
+    }
+    for(const name of new Set([...workspace.api.categories,...draft.categories])) {
+      const input=el("input"), label=el("label",name)
+      input.type="checkbox"
+      input.checked=draft.categories.includes(name)
+      input.oninput=()=>{
+        draft.categories=input.checked?[...draft.categories,name]:draft.categories.filter(v=>v!==name)
+        limitCategories()
+      }
+      label.prepend(input)
+      categories.append(label)
+    }
+    limitCategories()
+  }
   const box=$("serviceFields")
   box.hidden=!service
   box.replaceChildren()
