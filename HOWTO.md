@@ -262,7 +262,9 @@ Leave the working version on `main`. Put the changes on `testing` and give your 
 
 Packages from both branches show up in **Browse**. Open the package and pick the branch and version you want. Disable the other copy first if you already have it installed. Each branch keeps its own settings.
 
-If something's still a little sketchy, put `"experimental": true` in the manifest and explain why in `notes`. The warning appears when people review the package. They can still find it in Browse.
+In `module.json`, use `"experimental": true` to show **Experimental** or `"experimental": false` to leave it off. In Studio, check or uncheck **Mark as experimental**. Either way, your package shows up in Browse and users still review what it can do. Bump the version and rebuild the catalog if you change this after publishing.
+
+If you're supporting an older StarPilot release, test against it too. Older releases require `true` for extensions, hooks, radar, ports, system packages and model lists. The catalog builder puts those packages in format 16 when the label is off so older devices can still see other compatible packages in the repo.
 
 For a public repo, open your module and tap **Share package**. The other person can paste the link in **Add source**. It points to that specific copy. If you've pushed again and they can't find that revision, send a fresh link.
 
@@ -336,7 +338,7 @@ If you ship **your own Panda firmware**, you still need [a matching build](#if-t
 Yes. If you keep a copy of a whole file in your repo because you wanted to change one line, check whether you can use a hook. You don't have to wait for us to add a setting or a plugin specifically for what you're doing.
 
 1. Find the Python file that **defines** the function. Use its import name, leave off `.py` and put a colon before the function name. For a method, include the class. Use `openpilot.…:function`, `openpilot.…:Class.method` or `opendbc.car.…:Class.method`. Replace the dots and names with the ones you found.
-2. In `module.json`, keep the usual ID, name, version, author and description. Set `experimental` to `true`. Add a `hooks` object. Each key is a target from step 1 and its value is the name of your function in `files/hooks.py`. Leave out `base`, `requires` and `port`.
+2. In `module.json`, keep the usual ID, name, version, author and description. Set `experimental` to `true` or `false`. Add a `hooks` object. Each key is a target from step 1 and its value is the name of your function in `files/hooks.py`. Leave out `base`, `requires` and `port`.
 3. Put your code in `files/hooks.py`. That one file can handle up to 64 targets. You can include pictures too. Keep setup at the top of the file to a minimum. ZeroG loads the file once to check it during installation and again when StarPilot imports a target.
 4. Run `python3 catalog.py --starpilot ../StarPilot` against a clean checkout you trust. Look for `"Hooks":1` in [the release's API list](https://github.com/StarPilotHQ/StarPilot/blob/testing/openpilot/starpilot/zerog_api.json). Basic hooks make the whole catalog format 8. [Hooks API 2](#hooks-api-2) uses format 9. If you still support older installs, put it on a separate branch.
 5. Commit the module and `zerog.json`. Install it over a direct Galaxy connection, restart while parked and check the result with your module on and off.
@@ -387,7 +389,7 @@ Don't save the call for later or start another task with it. Check cancellation 
 
 ## I just want to add my models
 
-Use `files/models.json`. Put one field in it called `repository` with the public Hugging Face or raw GitHub URL for your model repo. Set `experimental` to `true` in `module.json`. Leave out `port` and `base`.
+Use `files/models.json`. Put one field in it called `repository` with the public Hugging Face or raw GitHub URL for your model repo. Choose `true` or `false` for `experimental` in `module.json`. Leave out `port` and `base`.
 
 StarPilot looks for `<repository>/<compiler revision>/manifest.json`. Put your builds and list there. Keep the list under 32 KiB and use your own model IDs. [The model loader](https://github.com/StarPilotHQ/StarPilot/blob/testing/openpilot/starpilot/models/zerog_models.py) shows how it picks the compiler revision and checks the list.
 
@@ -478,7 +480,7 @@ Use the actual StarPilot platform ID. Repeat `--platform` for each supported car
 3. Implement `update(self, packets, speed)`. Each packet pairs a timestamp in nanoseconds with a list of `(address, data, bus)` frames. Data is bytes. Speed is in m/s.
 4. Run `python3 zerog.py test "$ID"` and `python3 catalog.py --starpilot "$STARPILOT"`. API 2 needs catalog format 11. Older releases can't read that catalog. If you still need those releases, keep API 1 on a separate branch.
 
-Already have a decoder? Change `port.radar` from `1` to `2` and add the third argument. Keep `experimental` set to `true`, `port.firmware` set to `{}` and leave out `base`, `requires` and `system`. API 1 uses `Radar(platform, settings)`, takes the same packets and supports lists and `None` on format 7 or newer.
+Already have a decoder? Change `port.radar` from `1` to `2` and add the third argument. Keep `port.firmware` set to `{}` and leave out `base`, `requires` and `system`. API 1 uses `Radar(platform, settings)`, takes the same packets and supports lists and `None` on format 7 or newer.
 
 **What do I return?**
 
@@ -539,7 +541,7 @@ The exporter mirrors your changed files under `files/`, records deletions and sa
 
 That's what you get if you just run the exporter. You can see what would conflict with a StarPilot update without running the port on your comma.
 
-If you want to install it from your own repo, open `module.json`. Keep the `base` and `requires` the exporter wrote. Set `experimental` to `true`. Add a `port` object with these three fields.
+If you want to install it from your own repo, open `module.json`. Keep the `base` and `requires` the exporter wrote. Set `experimental` to `true` or `false`. Add a `port` object with these three fields.
 
 | Field | What goes there |
 | --- | --- |
@@ -555,7 +557,7 @@ If your changes go beyond those folders, [build a system package](#what-if-i-cha
 
 Start with the exporter above. Keep the full file in the same folder under `files/`. The exporter puts the original Git blob ID in `requires`. If you copy files over by hand, you need to do that part too. From the StarPilot checkout, run `git rev-parse COMMIT:PATH` with your base commit and the file's path from the top of the repo.
 
-These shared files can go in an experimental port.
+These shared files can go in a port.
 
 - `openpilot/selfdrive/car/card.py`
 - `openpilot/selfdrive/controls/controlsd.py` and `openpilot/selfdrive/controls/plannerd.py`

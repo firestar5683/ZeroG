@@ -432,6 +432,22 @@ class DeveloperTools(unittest.TestCase):
       self.assertIn("events line 3", error["error"])
       self.assertNotIn("RuntimeError", error["error"])
 
+  def test_experimental_is_a_boolean_choice(self):
+    path = self.repo / "modules/dashboard/module.json"
+    module = json.loads(path.read_bytes())
+    self.run_tool("create", "second", "--kind", "dashboard")
+    for flag in (True, False):
+      path.write_text(json.dumps(dict(module, experimental=flag)))
+      data = json.loads(subprocess.check_output([sys.executable, "catalog.py", "--emit"], cwd=self.repo))
+      self.assertEqual(data["format"], 10)
+      group = data if flag else data["editions"][0]
+      self.assertEqual(group["format"], 10 if flag else 16)
+      self.assertIs(next(p for p in group["modules"] if p["id"] == "dashboard")["experimental"], flag)
+    path.write_text(json.dumps(dict(module, experimental="false")))
+    result = subprocess.run([sys.executable, "catalog.py", "--emit"], cwd=self.repo, capture_output=True, text=True)
+    self.assertNotEqual(result.returncode, 0)
+    self.assertIn("true or false", result.stderr)
+
   def test_combined_starter_and_editions(self):
     self.run_tool("create", "mixed", "--kind", "widget", "--with", "dashboard", "--with", "road",
                   "--with", "hook", "--target", "starport.distance")

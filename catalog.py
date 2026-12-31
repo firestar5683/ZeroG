@@ -327,6 +327,8 @@ def add_module(manifest):
     raise ValueError(f"Folder and ID must match for {manifest}")
   if "discord" in item and not (isinstance(item["discord"], str) and re.fullmatch(r"(?!.*\.\.)[a-z0-9_.]{2,32}", item["discord"])):
     raise ValueError(f"Use your Discord username without the @ in {manifest}")
+  if type(item.get("experimental", False)) is not bool:
+    raise ValueError(f"Set experimental to true or false in {manifest}")
   if type(item.get("issues", False)) is not bool:
     raise ValueError(f"Set issues to true if your repo accepts bug reports in {manifest}")
   labels = item.get("categories", [])
@@ -397,7 +399,7 @@ def add_module(manifest):
           not port.get("firmware")):
         raise ValueError(f"Invalid new safety mode in {manifest}")
       index["format"] = max(6, index["format"])
-    if (item.get("experimental") is not True or item.get("deleted") or
+    if (item.get("deleted") or
         (not hooks and not radar and not standalone and not re.fullmatch("[a-f0-9]{40}", item.get("base", ""))) or not isinstance(port, dict) or
         set(port) != fields or type(port["dashcam"]) is not bool or
         not isinstance(port["platforms"], list) or len(port["platforms"]) > 64 or
@@ -406,7 +408,7 @@ def add_module(manifest):
         len(set(port["platforms"])) != len(port["platforms"]) or
         not isinstance(port["firmware"], dict) or len(port["firmware"]) > 6 or
         not all(isinstance(v, str) and re.fullmatch("[a-f0-9]{64}", v) for v in port["firmware"].values())):
-      raise ValueError(f"Invalid experimental vehicle port in {manifest}")
+      raise ValueError(f"Invalid vehicle port in {manifest}")
     index["format"] = max(5 if system else 3, index["format"])
   if "starboard" in item:
     board = item["starboard"]
@@ -456,6 +458,9 @@ def add_module(manifest):
     raise ValueError(f"Keep radar helpers under files/radar/ in {manifest}")
   if "starboard" in item and {f["path"] for f in item["files"] if not f["path"].startswith("pictures/")} != {"theme.json"}:
     raise ValueError(f"Keep only theme.json and optional pictures with a StarBoard theme in {manifest}")
+  # Older readers reject the entire catalog if a port or model list has no experimental label.
+  if not item.get("experimental") and ("port" in item or any(f["path"] == "models.json" for f in item["files"])):
+    index["format"] = max(index["format"], 16)
   formats[item["id"]] = max(index["format"], 12 if studio_features(item) else 1)
   index["modules"].append(item)
   return item.get("depends", {})
