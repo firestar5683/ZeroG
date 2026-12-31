@@ -27,6 +27,13 @@ class DeveloperTools(unittest.TestCase):
     self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
     return json.loads(result.stdout or result.stderr)
 
+  def test_hook_permissions_follow_checkout(self):
+    for key, target in (("webcam", "openpilot.system.webrtc.webrtcd:schedule_teardown"), ("navigation", "navigation.turn")):
+      self.run_tool("create", "--experimental", "false", key, "--kind", "hook", "--target", target)
+      item = json.loads((self.repo / "modules" / key / "module.json").read_bytes())
+      self.assertIn("python", item["extension"]["access"])
+      self.assertEqual("driving" in item["extension"]["access"], key == "navigation")
+
   def test_radar_api_versions(self):
     for version, expected in ((1, 7), (2, 11)):
       key = f"radar{version}"

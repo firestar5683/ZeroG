@@ -169,9 +169,14 @@ def scaffold(args):
       if "hook" in include:
         target = args.target or TARGETS.get(kind)
         require(target, "Choose --target using the api command")
-        display = target in ("audio.load", "road.render") or target.startswith((
+        checkout = Path(args.starpilot).resolve() if args.starpilot else None
+        check = None
+        if checkout and (checkout / "openpilot/starpilot/software/zerog_extensions.py").is_file():
+          check = getattr(release_module(checkout, "software.zerog_extensions"), "driving_binding", None)
+        # Older checkouts require the original disclosure for all non-display hooks.
+        driving = check(target) if check else target not in ("audio.load", "road.render") and not target.startswith((
           "starport.", "home.", "openpilot.starpilot.ui.", "openpilot.selfdrive.ui.", "openpilot.starpilot.system.starport."))
-        ext["access"] += ["python"] if display else ["python", "driving"]
+        ext["access"] += ["python", "driving"] if driving else ["python"]
         ext["bindings"] = {target: {"handler": "apply", "when": switch("hook", "Enable " + title[:32])}}
         files["extension/hooks.py"] = ("async " + HOOK.replace("return next_call", "return await next_call")
                                        if target.endswith("@async") else HOOK)
