@@ -199,14 +199,16 @@ def system_module(args, temp):
   if base == tip:
     raise ValueError("No new commits. Leave the release checked out and use --from with your feature branch.")
   layer = temp / "source" / args.system
-  report = src.export(repo, base, tip, layer, runtime_only=True)
+  if args.experimental is None:
+    raise ValueError("Choose --experimental true or --experimental false for this system package")
+  report = src.export(repo, base, tip, layer, experimental=args.experimental == "true", runtime_only=True)
   if report["deleted"]:
     raise ValueError("System modules cannot delete release files. Review " + ", ".join(report["deleted"]))
   for path in report["developmentOnly"]:
     print(f"Left in the source repo: {path}")
   info = json.loads((layer / "module.json").read_bytes())
   metadata = temp / "metadata.json"
-  metadata.write_bytes(zg.encode({key: info[key] for key in ("id", "name", "author", "description", "version")}))
+  metadata.write_bytes(zg.encode({key: info[key] for key in ("id", "name", "author", "description", "version", "experimental")}))
   draft = temp / "modules" / args.system
   draft.parent.mkdir()
   src.pack_port(repo, [layer], draft, metadata, args.platform, args.dashcam, [], system=True)
@@ -260,6 +262,7 @@ parser.add_argument("--check-manifest", action="store_true", help="Validate a si
 parser.add_argument("--emit", action="store_true", help="Write only the generated catalog to stdout")
 parser.add_argument("--starpilot", type=Path, help="Check against a trusted local StarPilot checkout before writing the catalog")
 parser.add_argument("--draft", action="store_true", help="Create just the System module and leave zerog.json alone")
+parser.add_argument("--experimental", choices=("true", "false"), help="Required with --system")
 parser.add_argument("--system", metavar="ID", help="Create a new System module from committed changes without modifying your branch")
 parser.add_argument("--from", dest="revision", metavar="REF", help="Feature branch or commit available in the trusted StarPilot checkout")
 parser.add_argument("--platform", action="append", default=[], help="A vehicle to check, repeat for each supported platform")
@@ -327,7 +330,7 @@ def add_module(manifest):
     raise ValueError(f"Folder and ID must match for {manifest}")
   if "discord" in item and not (isinstance(item["discord"], str) and re.fullmatch(r"(?!.*\.\.)[a-z0-9_.]{2,32}", item["discord"])):
     raise ValueError(f"Use your Discord username without the @ in {manifest}")
-  if type(item.get("experimental", False)) is not bool:
+  if type(item.get("experimental")) is not bool:
     raise ValueError(f"Set experimental to true or false in {manifest}")
   if type(item.get("issues", False)) is not bool:
     raise ValueError(f"Set issues to true if your repo accepts bug reports in {manifest}")
@@ -459,7 +462,7 @@ def add_module(manifest):
   if "starboard" in item and {f["path"] for f in item["files"] if not f["path"].startswith("pictures/")} != {"theme.json"}:
     raise ValueError(f"Keep only theme.json and optional pictures with a StarBoard theme in {manifest}")
   # Older readers reject the entire catalog if a port or model list has no experimental label.
-  if not item.get("experimental") and ("port" in item or any(f["path"] == "models.json" for f in item["files"])):
+  if not item["experimental"] and ("port" in item or any(f["path"] == "models.json" for f in item["files"])):
     index["format"] = max(index["format"], 16)
   formats[item["id"]] = max(index["format"], 12 if studio_features(item) else 1)
   index["modules"].append(item)
@@ -486,6 +489,9 @@ def collect(manifests, ids):
   index["format"] = max(formats.values(), default=1)
   # Keep discovery metadata outside the pinned package, including on older clients.
   for item in index["modules"]:
+    # Format 1 starters predate the flag. Keep their exact approved manifests intact.
+    if formats[item["id"]] == 1 and item["experimental"] is False:
+      index.setdefault("experimental", {})[item["id"]] = item.pop("experimental")
     for field in ("categories", "discord", "issues"):
       if value := item.pop(field, None):
         index.setdefault(field, {})[item["id"]] = value

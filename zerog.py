@@ -110,6 +110,7 @@ def signal_service(event, field):
 
 def scaffold(args):
   key, kind = args.id, args.kind
+  require(type(args.experimental) is bool, "Choose whether this module is experimental")
   require(kind == "radar" or args.radar_api is None, "Use --radar-api with --kind radar")
   signal = getattr(args, "signal", None)
   if signal:
@@ -129,14 +130,15 @@ def scaffold(args):
   if kind == "system":
     require(args.source, "Supply --from FEATURE_REF. Add --platform for vehicle changes.")
     flags = [flag for platform in args.platform for flag in ("--platform", platform)]
-    run_catalog(args.starpilot, "--draft", "--system", key, "--from", args.source, *flags, *(["--dashcam"] if args.dashcam else []))
+    run_catalog(args.starpilot, "--draft", "--system", key, "--from", args.source,
+                "--experimental", str(args.experimental).lower(), *flags, *(["--dashcam"] if args.dashcam else []))
     return {"created": str(dest), "next": "Review the imported files and module.json, then run test."}
   title = args.name or key.replace("-", " ").replace("_", " ").title()
-  item = {"id": key, "name": title, "version": "0.1.0", "author": args.author, "description": title, "experimental": True}
+  item = {"id": key, "name": title, "version": "0.1.0", "author": args.author, "description": title, "experimental": args.experimental}
   files = {}
   if kind == "theme":
     style = {"palette": {"text": "#FFFFFFFF", "cardFill": "#191631E6", "cardBorder": "#BB95FFFF"}}
-    item.update(starboard={"version": 1, "styles": [dict(style, name=title[:32])]}, experimental=False)
+    item["starboard"] = {"version": 1, "styles": [dict(style, name=title[:32])]}
     files["theme.json"] = dumps(style)
   elif kind == "models":
     require(args.repository, "Specify --repository with a model repository URL")
@@ -734,6 +736,7 @@ def main():
       p.add_argument("id")
     if cmd == "create":
       p.add_argument("--kind", choices=KINDS, default="widget")
+      p.add_argument("--experimental", choices=("true", "false"), required=True)
       p.add_argument("--radar-api", type=int, choices=(1, 2), help="Use 2 for startup CAN IDs and sensor status")
       p.add_argument("--signal", help="Subscribe a dashboard to a field from api, using event.field")
       p.add_argument("--name")
@@ -775,6 +778,7 @@ def main():
     require(args.starpilot, "Set STARPILOT or pass --starpilot PATH to a trusted StarPilot checkout")
     args.starpilot = args.starpilot.resolve(strict=args.command != "test")
   if args.command == "create":
+    args.experimental = args.experimental == "true"
     return scaffold(args)
   if args.command == "test":
     return diagnose([args.starpilot, *(p.resolve() for p in args.against)], args.ids)

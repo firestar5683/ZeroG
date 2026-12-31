@@ -190,7 +190,7 @@ canvas.pose{width:100%;height:auto;border-radius:10px;display:block;margin:8px 0
         <label>Tested on<input name="testedOn" placeholder="7.1.5, 7.1.6"></label>
         <label>Vehicle IDs<input name="vehicles" placeholder="All vehicles"></label>
         <label class="span">Release notes<textarea name="notes" rows="2" maxlength="1200" placeholder="What changed?"></textarea></label>
-        <label class="span check"><input type="checkbox" name="experimental">Mark as experimental</label>
+        <label>Experimental?<select name="experimental" required><option value="">Choose yes or no</option><option value="true">Yes</option><option value="false">No</option></select></label>
       </article>
       <article id="categoryFields" hidden>
         <h2>Browse categories</h2>
@@ -214,6 +214,7 @@ canvas.pose{width:100%;height:auto;border-radius:10px;display:block;margin:8px 0
 <input name="name" placeholder="Display name" aria-label="Display name" maxlength="48">
 <input name="author" placeholder="Author" aria-label="Author">
 <select id="kind" name="kind" aria-label="Starter"></select>
+<label>Experimental?<select name="experimental" required><option value="">Choose yes or no</option><option value="true">Yes</option><option value="false">No</option></select></label>
 <div id="chooseSignal" hidden><label for="signal">Data source</label><select name="signal" id="signal"></select><p id="signalInfo"></p></div>
 <div class="row" id="addons"></div>
 <input name="target" placeholder="Hook target or short name" aria-label="Hook target">
@@ -322,6 +323,7 @@ $("cancel").onclick=()=>$("new").close()
 $("create").onsubmit=async e=>{
   e.preventDefault()
   const form=new FormData(e.target), args=Object.fromEntries(form)
+  args.experimental=form.get("experimental")==="true"
   args.include=form.getAll("include")
   args.headPose=form.has("headPose")
   args.platform=args.platform?[args.platform]:[]
@@ -603,11 +605,15 @@ function changes() {
   for(const name of ["name","author","discord","version","description","vehicles","testedOn","channel","notes","experimental"]) {
     const input=form.elements.namedItem(name)
     if(!input.dataset.edited)continue
-    let value=input.type==="checkbox"?input.checked:input.value.trim()
+    let value=input.value.trim()
+    if(name==="experimental"){
+      if(!value)continue
+      value=value==="true"
+    }
     if(input.tagName==="TEXTAREA")value=value.replace(/[\r\n]+/g," ")
     const list=["vehicles","testedOn"].includes(name)
     if(list)value=value.split(",").map(v=>v.trim()).filter(Boolean)
-    if(JSON.stringify(value)!==JSON.stringify(item[name]??(list?[]:input.type==="checkbox"?false:"")))patch[name]=value
+    if(JSON.stringify(value)!==JSON.stringify(item[name]??(list?[]:"")))patch[name]=value
   }
   if(draft.categories && JSON.stringify(draft.categories)!==JSON.stringify(item.categories||[]))patch.categories=draft.categories
   if(draft.service && JSON.stringify(draft.service)!==draft.originalService)patch.service=draft.service
@@ -635,7 +641,7 @@ function drawManifest() {
   for(const input of form.querySelectorAll("[name]")) {
     delete input.dataset.edited
     const v=item[input.name]
-    if(input.type==="checkbox")input.checked=!!v
+    if(input.name==="experimental")input.value=typeof v==="boolean"?String(v):""
     else input.value=Array.isArray(v)?v.join(", "):v??""
   }
   dirty=false

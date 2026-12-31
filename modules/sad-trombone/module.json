@@ -1,5 +1,6 @@
 {
   "id": "sad-trombone",
+  "experimental": false,
   "issues": true,
   "categories": ["Sounds"],
   "name": "Sad Trombone",

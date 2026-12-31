@@ -20,9 +20,11 @@ Set `STARPILOT` to a clean copy of StarPilot you trust. The checker imports code
 
 ```sh
 export STARPILOT=../StarPilot
-python3 zerog.py create "$ID" --kind dashboard --author "$AUTHOR"
+python3 zerog.py create "$ID" --experimental true --kind dashboard --author "$AUTHOR"
 python3 zerog.py test "$ID"
 ```
+
+Every module needs an explicit choice. The examples use `--experimental true` to show the **Experimental** label. Use `--experimental false` to leave it off. In Studio, choose **Yes** or **No** under **Experimental?**.
 
 Set `ID` to the folder name you want and `AUTHOR` to the name you want people to see. The command makes `modules/<id>/module.json` and the files to go with it. Change the name and description before you send it to anybody.
 
@@ -44,9 +46,9 @@ Set `ID` to the folder name you want and `AUTHOR` to the name you want people to
 
 Run `python3 zerog.py studio` with `STARPILOT` set as above. Open the address it prints on this computer. Close the server with Ctrl+C when you're done.
 
-Start with **API explorer** if you already know what you want to read. Pick a signal and click **Create files** after filling in the package details. A dashboard gets a Python service, event subscriptions, permissions, a chart and a reset action. In the terminal use `python3 zerog.py create "$ID" --kind dashboard --signal vehicle.vEgo`. The part before the first dot is the event name. The rest is the field. The service starts in parked mode. You can also click **Create hook** next to a function.
+Start with **API explorer** if you already know what you want to read. Pick a signal and click **Create files** after filling in the package details. A dashboard gets a Python service, event subscriptions, permissions, a chart and a reset action. In the terminal use `python3 zerog.py create "$ID" --experimental true --kind dashboard --signal vehicle.vEgo`. The part before the first dot is the event name. The rest is the field. The service starts in parked mode. You can also click **Create hook** next to a function.
 
-1. Choose **New module** if you'd rather start with a template. Pick a starter and check the extra parts you want. You can put a Home widget, a road card, a page in Galaxy, a service and a hook in one module. You can also use `python3 zerog.py create "$ID" --kind widget --with road --with dashboard`. Add `--with hook --target "$TARGET"` for a function you found in **API explorer**.
+1. Choose **New module** if you'd rather start with a template. Pick a starter and check the extra parts you want. You can put a Home widget, a road card, a page in Galaxy, a service and a hook in one module. You can also use `python3 zerog.py create "$ID" --experimental true --kind widget --with road --with dashboard`. Add `--with hook --target "$TARGET"` for a function you found in **API explorer**.
 2. Open **Manifest**. Edit your listing, add switches, choose events and set up the display cards. Check the requested access. **Save manifest** validates your edits before writing `module.json`. Adding an event can add access. Remove unused permissions in your editor when you're done. Open `modules/$ID` in your editor. The starter gives you the files and wires up the switches. Write the code for your feature, change the labels and tap **Reload files**. Try each switch on its own. Only screens with a visible view appear in the preview. The StarBoard preview samples the palette and road colors.
 3. **Check compatibility** runs the same checks as `test`. Pass `--against PATH` when starting Studio to check another checkout too. Repeat it for each release. An older release may handle the rest of your catalog even if it can't use this package.
 4. For a service or hook you trust, select **Replay**. For a stream, try a few numbers and click **Fill events**. Review the handler before **Run once**. Choose **View output** and drag the slider to inspect the chart and cards. For your own inputs, paste one JSON object per line as described [below](#can-i-see-it-without-pushing-it). Replay runs Python as you. Check the output, CPU time and slowest call. The total time includes startup. You'll see the last 20 results and the preview can use the final service result. Try it on the comma before drawing conclusions about performance.
@@ -262,7 +264,7 @@ Leave the working version on `main`. Put the changes on `testing` and give your 
 
 Packages from both branches show up in **Browse**. Open the package and pick the branch and version you want. Disable the other copy first if you already have it installed. Each branch keeps its own settings.
 
-In `module.json`, use `"experimental": true` to show **Experimental** or `"experimental": false` to leave it off. In Studio, check or uncheck **Mark as experimental**. Either way, your package shows up in Browse and users still review what it can do. Bump the version and rebuild the catalog if you change this after publishing.
+If your `module.json` is missing the flag, add `"experimental": true` or `"experimental": false`. Leave the quotes off the value. ZeroG rejects a missing flag or a string like `"false"`. Either way, your package shows up in Browse and users still review what it can do. Bump the version and rebuild the catalog if you change this after publishing.
 
 If you're supporting an older StarPilot release, test against it too. Older releases require `true` for extensions, hooks, radar, ports, system packages and model lists. The catalog builder puts those packages in format 16 when the label is off so older devices can still see other compatible packages in the repo.
 
@@ -400,7 +402,7 @@ Once people have your package, you can update the list in your repo. You don't n
 Yes. If you want to collect something while you drive and work on it after you park, keep both jobs in the same module. On your computer, point `STARPILOT` at your testing checkout and run this from the ZeroG repo. Set `ID` to your module ID.
 
 ```sh
-python3 zerog.py create "$ID" --kind controller --with workers
+python3 zerog.py create "$ID" --experimental true --kind controller --with workers
 python3 zerog.py test "$ID"
 ```
 
@@ -449,7 +451,7 @@ Use `lateral.controller` to wrap the factory and `longitudinal.controller` to wr
 
 ## How do I follow head movement?
 
-In Studio, choose **New module**, pick **hook**, enter `road.render` and check **Read head position and rotation**. If you use the terminal, replace `ID` with your package ID and run `python3 zerog.py create ID --kind hook --target road.render --head-pose`.
+In Studio, choose **New module**, pick **hook**, enter `road.render` and check **Read head position and rotation**. If you use the terminal, replace `ID` with your package ID and run `python3 zerog.py create ID --experimental true --kind hook --target road.render --head-pose`.
 
 Already have the hook? Add `display` and `head_pose` alongside `python` in `extension.access`. Use the named `road.render` binding. Check for `"HeadPose": 1` in `python3 zerog.py api` on the release you're targeting.
 
@@ -470,7 +472,7 @@ Yes. If the car doesn't have an active factory radar, all you need is a decoder.
 If you already have a working Radar API 1 module, you can leave it alone too. Use **Radar API 2** if you want to check which CAN IDs the car used at startup or tell someone why their radar isn't working.
 
 ```sh
-python3 zerog.py create "$ID" --kind radar --platform "$PLATFORM" --author "$AUTHOR" --radar-api 2
+python3 zerog.py create "$ID" --experimental true --kind radar --platform "$PLATFORM" --author "$AUTHOR" --radar-api 2
 ```
 
 Use the actual StarPilot platform ID. Repeat `--platform` for each supported car. Add `--dashcam` if the car runs in Dashcam Mode. The starter stays in `searching` until you write the decoder.
@@ -508,12 +510,12 @@ ZeroG runs one decoder per vehicle in a separate process. It doesn't add a CAN b
 
 Leave your code where it is. Fork the [example ZeroG repo](https://github.com/firestar5683/ZeroG) and keep the latest `catalog.py`. In a separate StarPilot checkout, check out the release you want people to install on. Fetch your feature branch there too. Leave the release checked out.
 
-Just want to try it? Run `python3 zerog.py create "$ID" --kind system --from FEATURE_BRANCH` from your ZeroG repo. Add `--platform PLATFORM_ID` for a car. This creates the module folder and leaves your catalog alone. Check it with `python3 zerog.py test "$ID"`.
+Just want to try it? Run `python3 zerog.py create "$ID" --experimental true --kind system --from FEATURE_BRANCH` from your ZeroG repo. Add `--platform PLATFORM_ID` for a car. This creates the module folder and leaves your catalog alone. Check it with `python3 zerog.py test "$ID"`.
 
 To create the folder and update the whole catalog in one go, use this command instead.
 
 ```sh
-python3 catalog.py --starpilot ../StarPilot --system MODULE_ID --from FEATURE_BRANCH --platform PLATFORM_ID
+python3 catalog.py --starpilot ../StarPilot --system MODULE_ID --experimental true --from FEATURE_BRANCH --platform PLATFORM_ID
 ```
 
 For a UI change, leave off `--platform PLATFORM_ID`. For multiple cars, repeat it. Add `--dashcam` only if all the cars you listed should be in Dashcam Mode.
@@ -529,7 +531,7 @@ You still need to [try it on the comma](#will-it-work-with-other-modules). A pac
 Use the exporter from your StarPilot checkout. Give it the commit you started from and the commit with your changes. Use a new output folder. If the Intrepid port was the last commit and the destination folder was empty, you would run
 
 ```sh
-python3 openpilot/starpilot/galaxy/zerog_source.py export HEAD^ HEAD ../ZeroG/modules/dodge-intrepid
+python3 openpilot/starpilot/galaxy/zerog_source.py export HEAD^ HEAD ../ZeroG/modules/dodge-intrepid --experimental true
 python3 openpilot/starpilot/galaxy/zerog_source.py compose HEAD^ ../ZeroG/modules/dodge-intrepid --output review.patch
 ```
 
@@ -602,7 +604,7 @@ For a complete local build, use `build` in place of `stage`, add `--trust-source
 
 ### Put the port together
 
-Make a small metadata file with `id`, `name`, `author`, `version` and `description`. Keep the full source files in your working module folders. Each folder needs its own `module.json` with the full `base` commit. Use one folder or several.
+Make a small metadata file with `id`, `name`, `author`, `version`, `description` and `experimental`. Set `experimental` to `true` or `false`. Keep the full source files in your working module folders. Each folder needs its own `module.json` with the full `base` commit. Use one folder or several.
 
 ```sh
 python3 -m openpilot.starpilot.galaxy.zerog_source pack-port <folder-one> <folder-two> \

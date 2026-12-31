@@ -411,6 +411,11 @@
       ]
     }
   ],
+  "experimental": {
+    "dodge-intrepid": false,
+    "sad-trombone": false,
+    "starboard": false
+  },
   "categories": {
     "dodge-intrepid": [
       "Vehicle Specific"

@@ -1,5 +1,6 @@
 {
   "id": "starboard",
+  "experimental": false,
   "issues": true,
   "categories": ["Themes"],
   "name": "StarBoard",

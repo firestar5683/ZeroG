@@ -1,5 +1,6 @@
 {
   "id": "dodge-intrepid",
+  "experimental": false,
   "issues": true,
   "categories": ["Vehicle Specific"],
   "name": "Dodge Intrepid Port",
