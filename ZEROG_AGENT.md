@@ -93,7 +93,7 @@ Each row requires a unique `id` matching `[A-Za-z][A-Za-z0-9_]{0,47}`, a `label`
 
 - `toggle` takes a JSON boolean.
 - `text` takes a printable string up to 192 characters. It is a regular saved setting. Keep personal data and credentials out of it.
-- `secret` requires a service and an empty string default. Accept at most 1,024 printable characters through direct, parked Galaxy. Use `context.secret(key)` in the service and handle `None`. A changed manifest requires re-entry. Never put values in source, CLI arguments, previews, logs, messages, reports or restore data. The module can read the value. Local storage provides no sandbox.
+- `secret` requires a service and an empty string default. Accept at most 1,024 printable characters through direct, parked Galaxy. Use `context.secret(key)` in the service and handle `None`. Keep the source, package ID, setting ID and `secret` type stable across releases. Updates retain the saved value. Clearing it, removing the setting, changing its type or uninstalling deletes it. Do not copy it into `text` or `storage`. Never put values in source, CLI arguments, previews, logs, messages, reports or restore data. The module can read the value. Local storage provides no sandbox.
 - `select` takes 2–16 unique string `choices` of at most 64 characters each. The default must be a member.
 - `slider` requires integer `min`, `max`, `step` and default. Use values within ±1,000,000, min below max, positive step and exact step alignment for max and default from min.
 
