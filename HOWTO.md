@@ -258,11 +258,11 @@ When you bump your module's version, check that list again. We don't want people
 
 ## Want a few people to try it first?
 
-Keep the working version on `main`. Put your test version on a branch called `beta` and have them add `your-username/repo-name@beta` in Galaxy. Under **Browse**, turn on **Show betas**. Disable the old copy before trying the other branch if they both change the same thing.
+Leave the working version on `main`. Put the changes on `testing` and give your testers `your-username/repo-name@testing` to paste into **Add source**. You can use any branch name. Run `python3 catalog.py` on each branch and commit the catalog with your changes.
 
-You can also put `"channel": "beta"` in one module's `module.json`. Versions like `1.1.0-beta.1` count as betas too. When you're ready, publish `1.1.0` on your normal branch and remove the beta field. Don't reuse the same version number.
+Packages from both branches show up in **Browse**. Open the package and pick the branch and version you want. Disable the other copy first if you already have it installed. Each branch keeps its own settings.
 
-If something's still a little sketchy, put `"experimental": true` in the manifest and explain why in `notes`. That's a separate warning. You can have an experimental module on either channel. Run `python3 catalog.py` and commit the new index with your changes.
+If something's still a little sketchy, put `"experimental": true` in the manifest and explain why in `notes`. The warning appears when people review the package. They can still find it in Browse.
 
 For a public repo, open your module and tap **Share package**. The other person can paste the link in **Add source**. It points to that specific copy. If you've pushed again and they can't find that revision, send a fresh link.
 
