@@ -60,9 +60,11 @@ Use the [branch importer](#my-code-is-already-in-a-branch) for an existing Syste
 
 ### Does everyone need the latest StarPilot?
 
-Open **Galaxy → ZeroG → Sources** to see the ZeroG level on your comma. On your computer, `python3 zerog.py api` shows `level` for the StarPilot checkout you're testing against. Studio shows it with the available hooks.
+Open **Galaxy → ZeroG** to see the version on your comma. **Sources** shows it alongside your StarPilot version. Studio shows the version from your checkout under **API explorer**. From a terminal, look for `zeroGVersion` in `python3 zerog.py api`.
 
-Run `python3 catalog.py` as usual. It works out the lowest level each module needs and groups them so older devices can still see the ones they can run. A required hook still has to exist on the device. If your code needs newer behavior the catalog can't infer, put `"minZeroG": 18` at the top of `module.json`. Leave it out otherwise. Use `testedOn` to tell people which StarPilot releases you tried.
+Leave **Minimum ZeroG version** blank unless your module needs a particular release. For example, if you need a fix that shipped in ZeroG v1.0.0, enter `1.0.0` in Studio or put `"minZeroG": "1.0.0"` at the top of `module.json`. Anyone on an older version will need to update StarPilot first. Run `python3 catalog.py` as usual.
+
+The catalog already groups packages by the features they need. Required hooks still have to exist. Keep `version` for your package and `testedOn` for the StarPilot releases you tried.
 
 ### Where should people report bugs?
 
@@ -113,7 +115,7 @@ Open `files/extension/service.py` in the dashboard starter. Change the values it
 - `open` links to another view ID in your module. Give the second view a `page` value to keep it off the main list. `action` sends the name of a button press to your service while parked.
 - `home` is the comma's Home screen. It supports `orbit`, `pulse` and `sweep` animations. On the smaller screen, tap to step through multiple cards. `road` is a static card that yields to alerts. Check it with your usual layout.
 - In **Manifest → Display cards**, choose **Round** and set the diameter, or give a rectangle a width and height. On a `road` view, use `"shape": "round", "size": 54` for a 54 px circle. It shows the value or falls back to the title. Keep it short. Diameter is 24–240 px. Rectangle defaults accept `width` from 64–476 and `height` from 24–240. Use whole pixels. Omit the dimensions for device defaults.
-- Custom shapes and dimensions need ZeroG level 18. Existing cards can be resized without a package update. Pick the card in **Colors & Layout**. Big, Small and StarPort save separate positions and sizes. Check **Show on StarPort** in its layout to put the card on the car screen. The `galaxy.starport` surface is for the settings page.
+- Studio offers custom shapes and dimensions when the checkout supports them. Existing cards can be resized without a package update. Pick the card in **Colors & Layout**. Big, Small and StarPort save separate positions and sizes. Check **Show on StarPort** in its layout to put the card on the car screen. The `galaxy.starport` surface is for the settings page.
 - `when` is the ID of a toggle in your module's settings. If someone wants the chart but doesn't want the card on Home, let them turn off just the card.
 
 You can put an `extension` next to an existing `port` in the same manifest. Keep its files under `files/extension/`. They don't replace release files. The [field reference](ZEROG_AGENT.md#extensions-api-1) covers events, access declarations, storage, libraries and limits.

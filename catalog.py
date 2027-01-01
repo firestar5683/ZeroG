@@ -55,6 +55,8 @@ def release_api(checkout, modules):
     raise ValueError("Invalid ZeroG API list in this checkout")
   # Older readers reject the whole catalog before identifying the unsupported module.
   for item in modules:
+    if isinstance(item.get("minZeroG"), str) and "VersionMajor" not in api:
+      raise ValueError(f'{item["id"]} requires ZeroG v{item["minZeroG"]}. Update the StarPilot checkout.')
     port = item.get("port", {})
     hooks = "Hooks2" if port.get("hooks") == 2 else "Hooks"
     radar = "Radar2" if port.get("radar") == 2 else "Radar"
@@ -336,9 +338,13 @@ def add_module(manifest):
   if not isinstance(item, dict) or manifest.parent.name != item.get("id"):
     raise ValueError(f"Folder and ID must match for {manifest}")
   minimum = item.get("minZeroG", 1)
-  if type(minimum) is not int or not 1 <= minimum <= 18:
-    raise ValueError(f"Use a minZeroG level from 1 to 18 in {manifest}")
-  index["format"] = minimum
+  if isinstance(minimum, str) and len(minimum) <= 48 and re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", minimum):
+    # Older readers must skip this edition before interpreting its version requirement.
+    index["format"] = 19
+  elif type(minimum) is int and 1 <= minimum <= 18:
+    index["format"] = minimum
+  else:
+    raise ValueError(f'Use a version such as "1.0.0" for minZeroG in {manifest}')
   if "discord" in item and not (isinstance(item["discord"], str) and re.fullmatch(r"(?!.*\.\.)[a-z0-9_.]{2,32}", item["discord"])):
     raise ValueError(f"Use your Discord username without the @ in {manifest}")
   if type(item.get("experimental")) is not bool:

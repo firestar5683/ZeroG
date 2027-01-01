@@ -65,10 +65,32 @@ class DeveloperTools(unittest.TestCase):
     self.run_tool("create", "--experimental", "true", "invalid", "--kind", "dashboard", "--signal", "vehicle.unknown", success=False)
     self.assertFalse((self.repo / "modules/invalid").exists())
 
+  def test_framework_version(self):
+    import studio
+    import zerog
+    current = self.run_tool("api")["zeroGVersion"]
+    self.assertRegex(current, r"^\d+\.\d+\.\d+$")
+    path = self.repo / "modules/dashboard/module.json"
+    item = json.loads(path.read_bytes())
+    self.run_tool("create", "--experimental", "true", "other", "--kind", "dashboard")
+    studio.edit_manifest(zerog, item, {"minZeroG": current})
+    path.write_text(json.dumps(item))
+    self.assertTrue(self.run_tool("test", "dashboard")["ok"])
+    catalog = json.loads(subprocess.check_output([sys.executable, "catalog.py", "--emit"], cwd=self.repo))
+    self.assertEqual([m["id"] for m in catalog["modules"]], ["other"])
+    self.assertEqual(catalog["editions"][0]["format"], 19)
+    self.assertEqual(catalog["editions"][0]["modules"][0]["minZeroG"], current)
+    for bad, expected in (("99.0.0", "Update StarPilot"), ("1.0", "minZeroG")):
+      studio.edit_manifest(zerog, item, {"minZeroG": bad})
+      path.write_text(json.dumps(item))
+      self.assertIn(expected, self.run_tool("test", "dashboard", success=False)["results"][0]["error"])
+    studio.edit_manifest(zerog, item, {"minZeroG": ""})
+    self.assertNotIn("minZeroG", item)
+
   def test_road_card_geometry_and_minimum_level(self):
     import studio
     import zerog
-    self.assertEqual(self.run_tool("api")["level"], 18)
+    self.assertGreaterEqual(self.run_tool("api")["level"], 18)
     self.run_tool("create", "--experimental", "true", "mixed", "--kind", "widget", "--with", "road")
     path = self.repo / "modules/mixed/module.json"
     item = json.loads(path.read_bytes())

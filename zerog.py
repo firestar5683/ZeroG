@@ -339,6 +339,8 @@ def api(checkout, query=""):
       plan = release_module(checkout, "software.zerog_plan")
       result["categories"] = getattr(plan, "CATEGORIES", ())
       result["level"] = getattr(plan, "FORMAT", None)
+      if hasattr(plan, "framework_version"):
+        result["zeroGVersion"] = plan.framework_version(contract)
     if ext:
       if contract.get("DriveEvents") == 1:
         result.update(driveEvents=ext.DRIVE_EVENTS, audioEvents=ext.AUDIO_EVENTS)
