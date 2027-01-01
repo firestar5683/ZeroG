@@ -38,7 +38,7 @@ class DeveloperTools(unittest.TestCase):
     for version, expected in ((1, 7), (2, 11)):
       key = f"radar{version}"
       args = ["--radar-api", "2"] if version == 2 else []
-      self.run_tool("create", "--experimental", "true", key, "--kind", "radar", "--platform", "DODGE_INTREPID_2003", "--dashcam", *args)
+      self.run_tool("create", "--experimental", "true", key, "--kind", "radar", "--platform", "TEST_PLATFORM", "--dashcam", *args)
       source = (self.repo / "modules" / key / "files/radar.py").read_text()
       self.assertEqual("fingerprint" in source, version == 2)
       result = self.run_tool("test", key)

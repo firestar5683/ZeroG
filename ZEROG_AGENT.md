@@ -14,7 +14,7 @@ Use this file as the format reference for the user's idea. Work in the user's pa
 
 Use [Sad Trombone's manifest](modules/sad-trombone/module.json) as the reference for a sound.
 
-Use printable text, unique keys and three numeric version components. Keep names and authors within 96 characters, descriptions within 600 and notes within 1200. Bump the version for each published change. A development upload can reuse the version while iterating. Optional `vehicles` is an array of exact detected platform IDs. Omit it for a new port that hasn't registered yet. Optional `pictures` lists relative paths under `files/pictures/` as `["pictures/intrepid.jpg"]` or the theme's `["sticker.png"]`. Use PNG/JPG, at most six previews, 1 MiB and three megapixels per image, 6 MiB total for the catalog.
+Use printable text, unique keys and three numeric version components. Keep names and authors within 96 characters, descriptions within 600 and notes within 1200. Bump the version for each published change. A development upload can reuse the version while iterating. Optional `vehicles` is an array of exact detected platform IDs. Omit it for a new port that hasn't registered yet. Optional `pictures` lists relative paths under `files/pictures/` as `["pictures/preview.jpg"]` or the theme's `["sticker.png"]`. Use PNG/JPG, at most six previews, 1 MiB and three megapixels per image, 6 MiB total for the catalog.
 
 ## Support
 
@@ -98,18 +98,18 @@ Each row requires a unique `id` matching `[A-Za-z][A-Za-z0-9_]{0,47}`, a `label`
 - `select` takes 2–16 unique string `choices` of at most 64 characters each. The default must be a member.
 - `slider` requires integer `min`, `max`, `step` and default. Use values within ±1,000,000, min below max, positive step and exact step alignment for max and default from min.
 
-Keep IDs and types stable across upgrades. With `sticker.png`, ZeroG supplies `showSticker` automatically. Other fields only store values. Implement and test an actual consumer before advertising a setting. A native port can import `module_settings` from `openpilot.starpilot.zerog` and read `module_settings("dodge-intrepid")` once at startup. Handle an empty result when inactive. Tracked source has no runtime. Test reload, old values on upgrade, disable, uninstall and recovery. See [vehicle port limitations](https://wiki.firestar.link/testing/usage/zerog-ports/) before packaging any native change.
+Keep IDs and types stable across upgrades. With `sticker.png`, ZeroG supplies `showSticker` automatically. Other fields only store values. Implement and test an actual consumer before advertising a setting. A native port can import `module_settings` from `openpilot.starpilot.zerog` and read `module_settings("MODULE_ID")` once at startup. Handle an empty result when inactive. Tracked source has no runtime. Test reload, old values on upgrade, disable, uninstall and recovery. See [vehicle port limitations](https://wiki.firestar.link/testing/usage/zerog-ports/) before packaging any native change.
 
 ## Choose a payload
 
 - The standalone Sound package uses only `engage.wav`, mono 48 kHz 16-bit PCM, 1–144000 frames. Preserve the other alerts.
 - Theme uses `theme.json`. Copy a working example and change only `palette`, `roadColors` and `widgetColors`. Use `#RRGGBBAA`, check compact and large layouts and leave alerts legible. A single 768 × 256 RGBA PNG named `sticker.png` is optional. The JSON limit is 16384 bytes and the sticker limit is 800000 bytes.
-- A source package mirrors the StarPilot paths under `files/`. Include the full 40-character base commit in `base`. For a native vehicle port, see the [Intrepid](modules/dodge-intrepid). Pin every replacement's original Git blob ID in `requires`. New files must not overwrite existing paths. For installation use only regular UTF-8 source files, no deletions, binaries, shell hooks, symlinks or build scripts. Including pictures, allow 8 MiB per regular port or 32 MiB per system package.
+- A source package mirrors the StarPilot paths under `files/`. Include the full 40-character base commit in `base`. Pin every replacement's original Git blob ID in `requires`. New files must not overwrite existing paths. For installation use only regular UTF-8 source files, no deletions, binaries, shell hooks, symlinks or build scripts. Including pictures, allow 8 MiB per regular port or 32 MiB per system package.
 - From a trusted StarPilot checkout, export a committed change and inspect a three-way composition. Use the actual base and tip. Pick a new output folder and patch name.
 
 ```sh
-python3 openpilot/starpilot/galaxy/zerog_source.py export HEAD^ HEAD ../ZeroG/modules/dodge-intrepid --experimental "$EXPERIMENTAL"
-python3 openpilot/starpilot/galaxy/zerog_source.py compose HEAD^ ../ZeroG/modules/dodge-intrepid --output review.patch
+python3 openpilot/starpilot/galaxy/zerog_source.py export HEAD^ HEAD ../ZeroG/modules/MODULE_ID --experimental "$EXPERIMENTAL"
+python3 openpilot/starpilot/galaxy/zerog_source.py compose HEAD^ ../ZeroG/modules/MODULE_ID --output review.patch
 ```
 
 Fill in the exported metadata. Identify changed files, exact cars and trims, stock and optional hardware, tests, limitations and recovery steps. Preserve authorship. Leave the source package in tracking mode unless installation is requested. Never modify the trusted list to self-approve.

@@ -273,7 +273,7 @@ For a public repo, open your module and tap **Share package**. The other person 
 ## What else can I put in files/?
 
 - **A theme.** Copy [theme.json](modules/starboard/files/theme.json). Try changing the text color first. Colors are `#RRGGBBAA`. The last two digits are opacity. Check both `compact` and `large`. If you want a sticker, add a transparent 768 × 256 RGBA PNG named `sticker.png` next to it.
-- **Pictures.** Put a JPG or PNG in `files/pictures/` and add `"pictures": ["pictures/intrepid.jpg"]` to `module.json`. You can also use `["sticker.png"]`. Keep each preview under 1 MiB.
+- **Pictures.** Put a JPG or PNG in `files/pictures/` and add `"pictures": ["pictures/preview.jpg"]` to `module.json`. You can also use `["sticker.png"]`. Keep each preview under 1 MiB.
 - **A vehicle restriction.** Set `"vehicles"` to a list of exact StarPilot platform IDs. Leave it out if the module works on everything. Don't use the marketing name here.
 
 Keep separate things separate. Somebody might actually like your theme and hate your sound. Give them two folders and let them pick. StarBoard themes can layer over each other. Two sounds can’t both own the engage clip.
@@ -558,16 +558,14 @@ You still need to [try it on the comma](#will-it-work-with-other-modules). A pac
 
 ## What about an actual port or a Panda change?
 
-Use the exporter from your StarPilot checkout. Give it the commit you started from and the commit with your changes. Use a new output folder. If the Intrepid port was the last commit and the destination folder was empty, you would run
+Use the exporter from your StarPilot checkout. Give it the commit you started from and the commit with your changes. If the last commit contains the whole port, use the commands below. Replace `MODULE_ID` with your package ID and start with an empty folder.
 
 ```sh
-python3 openpilot/starpilot/galaxy/zerog_source.py export HEAD^ HEAD ../ZeroG/modules/dodge-intrepid --experimental true
-python3 openpilot/starpilot/galaxy/zerog_source.py compose HEAD^ ../ZeroG/modules/dodge-intrepid --output review.patch
+python3 openpilot/starpilot/galaxy/zerog_source.py export HEAD^ HEAD ../ZeroG/modules/MODULE_ID --experimental true
+python3 openpilot/starpilot/galaxy/zerog_source.py compose HEAD^ ../ZeroG/modules/MODULE_ID --output review.patch
 ```
 
 The exporter mirrors your changed files under `files/`, records deletions and saves the exact StarPilot base in `module.json`. Read the patch. Fill in what the port does, which cars you've actually tested and what still doesn't work. Then rebuild your catalog like you did for the sound.
-
-[The Intrepid](modules/dodge-intrepid) is a working example of a native port. Look in `files/opendbc_repo/opendbc/car/`. It registers its own platform and loads a vehicle interface. It still only runs in Dashcam Mode.
 
 ### Why does mine say Track compatibility?
 
@@ -577,7 +575,7 @@ If you want to install it from your own repo, open `module.json`. Keep the `base
 
 | Field | What goes there |
 | --- | --- |
-| `platforms` | A list of the exact platform IDs your interface registers. On the Intrepid that's `DODGE_INTREPID_2003`. |
+| `platforms` | A list of the exact platform IDs your interface registers. |
 | `dashcam` | `true` if every interface in the list runs in Dashcam Mode. The installer checks each one. |
 | `firmware` | Use `{}` if the car runs on the Panda firmware that ships with StarPilot. Otherwise put the build results here. |
 
