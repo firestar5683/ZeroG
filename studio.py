@@ -89,8 +89,13 @@ def edit_manifest(sdk, item, changes, drive_events=()):
     service.update(config)
   for key, options in changes.get("views", {}).items():
     view = next(v for v in ext["views"] if v["id"] == key)
-    sdk.require(options.keys() <= {"title", "accent", "key", "chart", "unit", "text", "when"}, "Unknown view setting")
+    fields = {"title", "accent", "key", "chart", "unit", "text", "when"}
+    if view["surface"] == "road":
+      fields.update(("shape", "size", "width", "height"))
+    sdk.require(options.keys() <= fields, "Unknown view setting")
     for field, value in options.items():
+      if field in ("width", "height", "size") and value is not None:
+        sdk.require(type(value) is int and value > 0, "Enter a whole number of pixels")
       if value:
         view[field] = value
       else:

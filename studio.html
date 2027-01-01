@@ -736,6 +736,28 @@ function drawManifest() {
     for(const [name,title] of Object.entries({title:"Title",accent:"Accent",key:"Value key",chart:"Chart key",unit:"Unit",text:"Fallback text"}))
       row.append(line(title,field(v,name,name==="accent"?"color":"text")))
     row.append(line("Show when",field(v,"when","select",["",...draft.toggles.map(t=>t.id)])))
+    if(v.surface==="road" && workspace.api.versions.RoadCardSize===1) {
+      const shape=field(v,"shape","select",["","round"])
+      shape.options[0].textContent="Rectangle"
+      shape.options[1].textContent="Round"
+      shape.value=v.shape==="round"?"round":""
+      const dimensions=el("div","","fields")
+      function drawSize(){
+        dimensions.replaceChildren()
+        const keys=v.shape==="round"?[["size","Diameter",24,240]]:[["width","Width",64,476],["height","Height",24,240]]
+        for(const [key,name,min,max] of keys) {
+          const input=field(v,key,"number")
+          Object.assign(input,{min,max,step:1,placeholder:"Auto"})
+          dimensions.append(line(name+" (px)",input))
+        }
+      }
+      shape.addEventListener("input",()=>{
+        for(const k of shape.value==="round"?["width","height"]:["size"])if(k in v)v[k]=null
+        drawSize()
+      })
+      drawSize()
+      row.append(line("Shape",shape),dimensions)
+    }
     views.append(extra(v.title+" · "+v.surface+" / "+v.id,row))
   }
   const switches=$("switches")
@@ -839,6 +861,7 @@ function integrations(contract) {
     row.append(head,buttons)
     api.append(row)
   }
+  if(contract.level)api.append(el("h3","ZeroG level "+contract.level))
   api.append(el("h3","Named hooks"))
   for(const [key,target] of Object.entries(contract.bindings||{}))api.append(hookRow(key,target))
   for(const k of ["surfaces","events","access","versions"]) {

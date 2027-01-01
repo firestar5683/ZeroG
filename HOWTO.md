@@ -58,6 +58,12 @@ When you're ready to publish, **Checks & upload → Build catalog** checks the w
 
 Use the [branch importer](#my-code-is-already-in-a-branch) for an existing System change. Studio won't pick a branch or publish anything for you.
 
+### Does everyone need the latest StarPilot?
+
+Open **Galaxy → ZeroG → Sources** to see the ZeroG level on your comma. On your computer, `python3 zerog.py api` shows `level` for the StarPilot checkout you're testing against. Studio shows it with the available hooks.
+
+Run `python3 catalog.py` as usual. It works out the lowest level each module needs and groups them so older devices can still see the ones they can run. A required hook still has to exist on the device. If your code needs newer behavior the catalog can't infer, put `"minZeroG": 18` at the top of `module.json`. Leave it out otherwise. Use `testedOn` to tell people which StarPilot releases you tried.
+
 ### Where should people report bugs?
 
 Turn on **Issues** in your GitHub or GitLab repo. That’s it. When someone taps **Report a problem** in **Galaxy → ZeroG → Installed**, they’ll see your issue tracker. They can check for an existing report before opening another one. You don’t need to publish a Discord username or add anything to your manifest.
@@ -106,6 +112,8 @@ Open `files/extension/service.py` in the dashboard starter. Change the values it
 - `key` displays a value from the service. `unit` goes after it. `chart` draws a list of up to 64 numbers.
 - `open` links to another view ID in your module. Give the second view a `page` value to keep it off the main list. `action` sends the name of a button press to your service while parked.
 - `home` is the comma's Home screen. It supports `orbit`, `pulse` and `sweep` animations. On the smaller screen, tap to step through multiple cards. `road` is a static card that yields to alerts. Check it with your usual layout.
+- In **Manifest → Display cards**, choose **Round** and set the diameter, or give a rectangle a width and height. On a `road` view, use `"shape": "round", "size": 54` for a 54 px circle. It shows the value or falls back to the title. Keep it short. Diameter is 24–240 px. Rectangle defaults accept `width` from 64–476 and `height` from 24–240. Use whole pixels. Omit the dimensions for device defaults.
+- Custom shapes and dimensions need ZeroG level 18. Existing cards can be resized without a package update. Pick the card in **Colors & Layout**. Big, Small and StarPort save separate positions and sizes. Check **Show on StarPort** in its layout to put the card on the car screen. The `galaxy.starport` surface is for the settings page.
 - `when` is the ID of a toggle in your module's settings. If someone wants the chart but doesn't want the card on Home, let them turn off just the card.
 
 You can put an `extension` next to an existing `port` in the same manifest. Keep its files under `files/extension/`. They don't replace release files. The [field reference](ZEROG_AGENT.md#extensions-api-1) covers events, access declarations, storage, libraries and limits.
@@ -463,7 +471,7 @@ Each part has its own switch. The starter measures its own timing so you can che
 - `intervalMs` defaults to 1000. You can request 10 through 60000 ms. Missed intervals are skipped. For vehicle data, declare `vehicle` and read a timestamped stream without blocking. Check validity and age. A 10 ms timer doesn't guarantee 100 fresh frames a second. For example, create `messaging.sub_sock("carState", conflate=True)` once, keep it on the context and call `messaging.recv_one_or_none(sock)` each step. Skip the step if there’s no new message.
 - A worker can stop between any two instructions. Save progress as you go. Use `context.state` and `context.save()` for a small checkpoint. Call `context.snapshots.publish("samples", data)` with bytes for a completed batch. The other worker calls `context.snapshots.read("samples")`. It gets the last complete batch or `None`. This is a single file per name. Publishing again replaces it.
 - Each module can declare eight outputs, up to 4 MiB apiece, with one writer each. They're stored separately for each source, module ID and package manifest. Expect a clean start on a new package version. Leave the installed files alone.
-- There's room for six enabled services and workers combined across all modules. Keep each process under 96 MiB peak memory and 10% of one CPU over a ten-second window. A two-second timeout stops unresponsive workers. Split expensive work across parked steps or train on your computer.
+- There's room for six enabled services and workers combined across all modules. Keep each process under 96 MiB peak memory and 10% of one CPU over a ten-second window. A new process gets eight seconds for its first reply, including imports. Later replies and individual worker steps have a two-second limit. If a worker stops, connect directly to Galaxy and open **ZeroG → Installed → your module → Module activity**. The last six lines of standard error can appear there, up to 512 characters. Keep passwords and private data out of your logs. Split expensive work across parked steps or train on your computer.
 
 ### How does my controller get the result?
 

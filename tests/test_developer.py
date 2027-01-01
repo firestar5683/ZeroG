@@ -65,6 +65,28 @@ class DeveloperTools(unittest.TestCase):
     self.run_tool("create", "--experimental", "true", "invalid", "--kind", "dashboard", "--signal", "vehicle.unknown", success=False)
     self.assertFalse((self.repo / "modules/invalid").exists())
 
+  def test_road_card_geometry_and_minimum_level(self):
+    import studio
+    import zerog
+    self.assertEqual(self.run_tool("api")["level"], 18)
+    self.run_tool("create", "--experimental", "true", "mixed", "--kind", "widget", "--with", "road")
+    path = self.repo / "modules/mixed/module.json"
+    item = json.loads(path.read_bytes())
+    studio.edit_manifest(zerog, item, {"views": {"road": {"shape": "round", "size": 54, "text": "On"}}})
+    path.write_text(json.dumps(item))
+    self.assertTrue(self.run_tool("test", "mixed")["ok"])
+    frames = self.run_tool("preview", "mixed")["previews"]
+    self.assertIn('width="54" height="54"', (self.repo / next(f for f in frames if f.endswith("C4.svg"))).read_text())
+    catalog = json.loads(subprocess.check_output([sys.executable, "catalog.py", "--emit"], cwd=self.repo))
+    self.assertLess(catalog["format"], 18)
+    self.assertEqual(catalog["editions"][0]["format"], 18)
+    studio.edit_manifest(zerog, item, {"views": {"road": {"shape": None, "size": None, "width": 150, "height": 48}}})
+    path.write_text(json.dumps(item))
+    self.assertTrue(self.run_tool("test", "mixed")["ok"])
+    item["minZeroG"] = 19
+    path.write_text(json.dumps(item))
+    self.assertIn("minZeroG", self.run_tool("test", "mixed", success=False)["results"][0]["error"])
+
   def test_shortcuts_are_a_separate_edition(self):
     import studio
     import zerog

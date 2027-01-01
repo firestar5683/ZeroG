@@ -23,6 +23,11 @@ def tools(checkout):
   return zg, src
 
 
+def card_geometry(item):
+  views = item.get("port", {}).get("extension", {}).get("views", [])
+  return any(view.keys() & {"shape", "size", "width", "height"} for view in views if isinstance(view, dict))
+
+
 def drive_events(item):
   events = item.get("port", {}).get("extension", {}).get("service", {}).get("events", [])
   return any(event in events for event in (
@@ -53,7 +58,8 @@ def release_api(checkout, modules):
     port = item.get("port", {})
     hooks = "Hooks2" if port.get("hooks") == 2 else "Hooks"
     radar = "Radar2" if port.get("radar") == 2 else "Radar"
-    needs = {"Shortcuts": port.get("extension", {}).get("service", {}).get("shortcuts"),
+    needs = {"RoadCardSize": card_geometry(item),
+             "Shortcuts": port.get("extension", {}).get("service", {}).get("shortcuts"),
              "DriveEvents": drive_events(item), "Workers": port.get("extension", {}).get("workers"), "HeadPose": "head_pose" in port.get("extension", {}).get("access", []),
              "Studio": studio_features(item), "Extensions": port.get("extension"), hooks: port.get("hooks"),
              "System": port.get("system"), radar: port.get("radar"), "ExternalPort": port,
@@ -329,6 +335,10 @@ def add_module(manifest):
     raise ValueError(f"{manifest.parent.name}/module.json line {error.lineno} column {error.colno}: {error.msg}") from error
   if not isinstance(item, dict) or manifest.parent.name != item.get("id"):
     raise ValueError(f"Folder and ID must match for {manifest}")
+  minimum = item.get("minZeroG", 1)
+  if type(minimum) is not int or not 1 <= minimum <= 18:
+    raise ValueError(f"Use a minZeroG level from 1 to 18 in {manifest}")
+  index["format"] = minimum
   if "discord" in item and not (isinstance(item["discord"], str) and re.fullmatch(r"(?!.*\.\.)[a-z0-9_.]{2,32}", item["discord"])):
     raise ValueError(f"Use your Discord username without the @ in {manifest}")
   if type(item.get("experimental")) is not bool:
@@ -370,6 +380,8 @@ def add_module(manifest):
           type(spec.get("access")) is not list):
         raise ValueError(f"Use extension version 1 with declared access in {manifest}")
       index["format"] = max(15 if drive_events(item) else 14 if spec.get("workers") else 13 if "head_pose" in spec["access"] else 10, index["format"])
+      if card_geometry(item):
+        index["format"] = max(index["format"], 18)
       if spec.get("service", {}).get("shortcuts"):
         index["format"] = max(index["format"], 17)
     standalone = extension and not (system or port["platforms"] or port["firmware"])
